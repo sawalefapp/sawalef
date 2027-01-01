@@ -194,6 +194,57 @@ function attach(io, ctx) {
     socket.on('announce:pending', empty([]));
     socket.on('member:find', empty([]));
 
+    // ---------- الملف الشخصي ----------
+    // الواجهة بتطلب profile:get عبر السوكيت وبتعرض سبينر لحد ما تيجي الإجابة،
+    // فلو الحدث مش موجود الصفحة تفضل فاضية/سبينر للأبد.
+    const PROFILE_LIKES = ctx.profileLikes || (ctx.profileLikes = new Map()); // toId -> Set(userId)
+    const secs = (ms) => (ms ? Math.floor(Number(ms) / 1000) : null);
+    const profilePayload = (targetId, viewerId) => {
+      const row = store.userById(Number(targetId));
+      if (!row) return null;
+      const likes = PROFILE_LIKES.get(row.id) || new Set();
+      const u = publicUser(row);
+      return {
+        user: {
+          ...u,
+          country: null,
+          color: row.title_color || null,
+          mood: row.title || '',
+          pbg: null,
+        },
+        cover: null,
+        online: (ctx.socketsFor(row.id) || []).length > 0,
+        liked: likes.has(viewerId),
+        canLike: row.id !== viewerId,
+        likes: likes.size,
+        music: null,
+        about: '',
+        hidden: { seen: false, age: false, gender: false, gifts: false, location: false },
+        age: null,
+        relation: null,
+        language: 'ar',
+        joined: secs(row.created_at),
+        lastSeen: secs(row.last_seen),
+        rooms: [],
+        gifts: [],
+        paused: false,
+      };
+    };
+    socket.on('profile:get', ({ userId } = {}, cb) => {
+      const data = profilePayload(userId, socket.data.userId);
+      if (!data) return fail(cb, 'user_not_found');
+      return reply(cb, data);
+    });
+    socket.on('profile:like', ({ userId } = {}, cb) => {
+      const target = Number(userId);
+      if (!target || target === socket.data.userId) return fail(cb, 'no_permission');
+      if (!store.userById(target)) return fail(cb, 'user_not_found');
+      if (!PROFILE_LIKES.has(target)) PROFILE_LIKES.set(target, new Set());
+      const set = PROFILE_LIKES.get(target);
+      if (set.has(socket.data.userId)) set.delete(socket.data.userId); else set.add(socket.data.userId);
+      return reply(cb, { likes: set.size, liked: set.has(socket.data.userId) });
+    });
+
     // ---------- إشارة WebRTC (محركنا بدل LiveKit) ----------
     const rtcGroups = ctx.rtcGroups || (ctx.rtcGroups = new Map()); // key -> Set(userId)
     const gkey = (scope, id) => scope + ':' + Number(id || 0);
