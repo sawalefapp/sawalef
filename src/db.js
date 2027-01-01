@@ -83,6 +83,17 @@ CREATE TABLE IF NOT EXISTS pms (
 );
 CREATE INDEX IF NOT EXISTS idx_pms_pair ON pms (from_id, to_id, id);
 
+CREATE TABLE IF NOT EXISTS notifications (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  identity_id TEXT NOT NULL,
+  kind        TEXT NOT NULL DEFAULT 'info',
+  text        TEXT NOT NULL,
+  room_id     TEXT,
+  created_at  INTEGER NOT NULL,
+  read_at     INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_notifs_uid ON notifications (identity_id, id);
+
 CREATE TABLE IF NOT EXISTS bans (
   id          TEXT PRIMARY KEY,
   identity_id TEXT,
@@ -453,6 +464,27 @@ class Store {
   dropAuthSessionsFor(identityId) {
     this.prep('DELETE FROM auth_sessions WHERE identity_id = ?').run(identityId);
   }
+  addNotification({ identity_id, kind = 'info', text, room_id = null }) {
+    const info = this.prep('INSERT INTO notifications(identity_id, kind, text, room_id, created_at) VALUES(?,?,?,?,?)')
+      .run(identity_id, kind, text, room_id, now());
+    return Number(info.lastInsertRowid);
+  }
+  listNotifications(identityId, limit = 60) {
+    return this.prep('SELECT * FROM notifications WHERE identity_id = ? ORDER BY id DESC LIMIT ?')
+      .all(identityId, limit)
+      .map((r) => ({ id: r.id, kind: r.kind, text: r.text, room: r.room_id, ts: r.created_at, read: !!r.read_at }));
+  }
+  countUnreadNotifs(identityId) {
+    return this.prep('SELECT COUNT(*) AS c FROM notifications WHERE identity_id = ? AND read_at IS NULL').get(identityId).c;
+  }
+  markNotifsRead(identityId) {
+    this.prep('UPDATE notifications SET read_at = ? WHERE identity_id = ? AND read_at IS NULL').run(now(), identityId);
+  }
+  pruneNotifications(keep = 200) {
+    this.prep('DELETE FROM notifications WHERE id IN (SELECT id FROM notifications WHERE identity_id = ? ORDER BY id DESC LIMIT -1 OFFSET ?)')
+      .run(keep, keep);
+  }
+
   pruneAuthSessions() {
     this.prep('DELETE FROM auth_sessions WHERE expires_at < ?').run(now());
   }
