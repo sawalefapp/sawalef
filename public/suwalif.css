@@ -155,3 +155,11 @@ body:not(.in-chat) #root{display:none}
 /* عدّاد الإشعارات على الجرس */
 .notif-badge { position: absolute; top: -4px; inset-inline-end: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 9px; background: #e2574c; color: #fff; font-size: 10.5px; line-height: 16px; font-weight: 700; text-align: center; box-shadow: 0 0 0 2px #fff; }
 [aria-label="الإشعارات"] { position: relative; }
+
+/* الحاويات المنبثقة: لازم تاخد الشاشة كلها وتتوسط (ملف style.css مش محمّل في الصفحة المنقولة) */
+.modal-root { position: fixed; inset: 0; z-index: 120; display: none; align-items: center; justify-content: center; padding: 12px; background: rgba(40, 26, 16, .45); }
+.modal-root.on { display: flex; }
+.modal-root .modal-card { max-height: 86dvh; overflow: auto; }
+.sheet-root { position: fixed; inset: 0; z-index: 130; display: none; align-items: flex-end; justify-content: center; background: rgba(40, 26, 16, .45); }
+.sheet-root.on { display: flex; }
+.sheet-root .sheet { width: 100%; max-width: 420px; background: #fff; border-radius: 16px 16px 0 0; padding: 14px; }
