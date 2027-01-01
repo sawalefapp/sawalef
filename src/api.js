@@ -121,6 +121,7 @@ async function handleApi(req, res, url, ctx) {
     if (!u || u.is_guest || !store.checkPassword(u, String(body.password || ''))) {
       return send(res, 401, { error: 'bad_credentials' });
     }
+    if (store.isBanned(u)) return send(res, 403, { error: 'banned' });
     const t = store.createSession(u.id, req.headers['x-nx-dt']);
     return send(res, 200, { user: publicUser(u) }, setCookie(t));
   }

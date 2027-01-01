@@ -129,6 +129,10 @@ let _dirty = true;
 const touchDirty = () => { _dirty = true; };
 const db = new DatabaseSync(path.join(DATA_DIR, 'sawalef.db'));
 try { db.exec("ALTER TABLE users ADD COLUMN pm_mode TEXT NOT NULL DEFAULT 'all'"); } catch { /* العمود موجود */ }
+try { db.exec("ALTER TABLE users ADD COLUMN banned_until INTEGER NOT NULL DEFAULT 0"); } catch { /* موجود */ }
+try { db.exec("ALTER TABLE users ADD COLUMN ban_reason TEXT NOT NULL DEFAULT ''"); } catch { /* موجود */ }
+try { db.exec("ALTER TABLE users ADD COLUMN warnings INTEGER NOT NULL DEFAULT 0"); } catch { /* موجود */ }
+try { db.exec("ALTER TABLE rooms ADD COLUMN sort INTEGER NOT NULL DEFAULT 0"); } catch { /* موجود */ }
 db.exec(SCHEMA);
 
 // بذور الغرف مرة واحدة
@@ -172,6 +176,10 @@ function publicUser(row) {
     tier: row.tier || null,
     verified: !!row.verified,
     hidden: !!row.hidden,
+    warnings: Number(row.warnings || 0),
+    banned: Number(row.banned_until || 0) > Date.now(),
+    bannedUntil: Number(row.banned_until || 0),
+    banReason: row.ban_reason || '',
     title: row.title || '',
     titleColor: row.title_color || '',
     pmMode: row.pm_mode || 'all',
@@ -254,7 +262,7 @@ const store = {
   },
 
   rooms() {
-    return db.prepare('SELECT * FROM rooms ORDER BY pinned DESC, id ASC').all().map((r) => ({
+    return db.prepare('SELECT * FROM rooms ORDER BY sort ASC, id ASC').all().map((r) => ({
       id: r.id, name: r.name, description: r.description, topic: r.topic, icon: r.icon,
       maxUsers: r.max_users, online: 0, locked: !!r.locked, access: r.access, pinned: !!r.pinned,
       kind: r.kind, mics: !!r.mics, micOn: !!r.mic_on, micSeats: r.mic_seats, micRank: r.mic_rank,
@@ -449,15 +457,113 @@ const store = {
     return this.setGold(userId, u.gold + Math.trunc(Number(delta) || 0));
   },
 
-  setPmMode(userId, mode) {
+  setBan(userId, { on, hours = 0, reason = '' } = {}) {
     touchDirty();
+    const h = Math.max(0, Math.min(24 * 365, Math.trunc(Number(hours) || 0)));
+    const until = on ? (h ? now() + h * 3600 * 1000 : 4102444800000) : 0;
+    db.prepare('UPDATE users SET banned_until = ?, ban_reason = ? WHERE id = ?')
+      .run(on ? until : 0, on ? String(reason || '').slice(0, 200) : '', userId);
+    return { banned: !!on, until: on ? until : 0 };
+  },
+  isBanned(row) {
+    if (!row) return false;
+    return Number(row.banned_until || 0) > now();
+  },
+  setVerified(userId, on) {
+    touchDirty();
+    db.prepare('UPDATE users SET verified = ? WHERE id = ?').run(on ? 1 : 0, userId);
+    return !!on;
+  },
+  setTier(userId, tier) {
+    touchDirty();
+    const t = tier ? String(tier).slice(0, 30) : null;
+    db.prepare('UPDATE users SET tier = ? WHERE id = ?').run(t, userId);
+    return t;
+  },
+  setRank(userId, rank) {
+    touchDirty();
+    const r = Math.max(0, Math.min(100, Math.trunc(Number(rank) || 0)));
+    db.prepare('UPDATE users SET rank = ?, rank_key = ? WHERE id = ?').run(r, rankKeyFor(r, false), userId);
+    return r;
+  },
+  setRankKey(userId) {
+    const row = this.userById(userId);
+    if (row) db.prepare('UPDATE users SET rank_key = ? WHERE id = ?').run(rankKeyFor(row.rank, !!row.is_guest), userId);
+  },
+  warn(userId, reason = '') {
+    touchDirty();
+    db.prepare('UPDATE users SET warnings = warnings + 1 WHERE id = ?').run(userId);
+    const row = this.userById(userId);
+    const text = String(reason || '').slice(0, 200);
+    this.notify(userId, 'warning', text ? `تحذير إداري: ${text}` : 'وصلك تحذير إداري');
+    return { warnings: row ? row.warnings : 0 };
+  },
+  deleteUser(userId) {
+    touchDirty();
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+    db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+    return true;
+  },
+  addRoom(r = {}) {
+    touchDirty();
+    const max = db.prepare('SELECT COALESCE(MAX(id),0) AS m FROM rooms').get().m;
+    const id = Math.trunc(Number(r.id) || max + 1);
+    db.prepare(`INSERT INTO rooms (id,name,description,topic,icon,kind,mics,mic_on,mic_seats,mic_rank,mic_style,songs,cast,cast_start,cast_watch,max_users,pinned,access,locked)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(id, String(r.name || 'غرفة').slice(0, 60), String(r.description || ''), String(r.topic || ''), String(r.icon || ''),
+        String(r.kind || 'default'), r.mics ? 1 : 0, r.micOn ? 1 : 0, Math.trunc(Number(r.micSeats) || 0),
+        Math.trunc(Number(r.micRank) || 0), String(r.micStyle || 'strip'), r.songs ? 1 : 0, String(r.cast || 'both'),
+        r.castStart ? 1 : 0, r.castWatch ? 1 : 0, Math.trunc(Number(r.maxUsers) || 0), r.pinned ? 1 : 0,
+        Math.trunc(Number(r.access) || 0), r.locked ? 1 : 0);
+    return id;
+  },
+  updateRoom(id, patch = {}) {
+    touchDirty();
+    const row = this.roomById(id);
+    if (!row) return false;
+    const map = {
+      name: 'name', description: 'description', topic: 'topic', icon: 'icon', kind: 'kind',
+      micStyle: 'mic_style', cast: 'cast',
+    };
+    for (const [k, col] of Object.entries(map)) {
+      if (patch[k] !== undefined) db.prepare(`UPDATE rooms SET ${col} = ? WHERE id = ?`).run(String(patch[k]).slice(0, 200), id);
+    }
+    const nums = { micSeats: 'mic_seats', micRank: 'mic_rank', maxUsers: 'max_users', access: 'access' };
+    for (const [k, col] of Object.entries(nums)) {
+      if (patch[k] !== undefined) db.prepare(`UPDATE rooms SET ${col} = ? WHERE id = ?`).run(Math.trunc(Number(patch[k]) || 0), id);
+    }
+    const bools = { mics: 'mics', micOn: 'mic_on', songs: 'songs', castStart: 'cast_start', castWatch: 'cast_watch', pinned: 'pinned', locked: 'locked' };
+    for (const [k, col] of Object.entries(bools)) {
+      if (patch[k] !== undefined) db.prepare(`UPDATE rooms SET ${col} = ? WHERE id = ?`).run(patch[k] ? 1 : 0, id);
+    }
+    return true;
+  },
+  deleteRoom(id) {
+    touchDirty();
+    db.prepare('DELETE FROM rooms WHERE id = ?').run(id);
+    return true;
+  },
+  moveRoom(id, dir) {
+    touchDirty();
+    const rows = db.prepare('SELECT id FROM rooms ORDER BY sort ASC, id ASC').all().map((r) => r.id);
+    const at = rows.indexOf(Number(id));
+    if (at < 0) return false;
+    const swap = dir === 'up' ? at - 1 : at + 1;
+    if (swap < 0 || swap >= rows.length) return false;
+    const a = rows[at];
+    const b = rows[swap];
+    db.prepare('UPDATE rooms SET sort = ? WHERE id = ?').run(swap, a);
+    db.prepare('UPDATE rooms SET sort = ? WHERE id = ?').run(at, b);
+    return true;
+  },
+
+  setPmMode(userId, mode) {    touchDirty();
     const ok = ['all', 'friends', 'nobody'].includes(mode) ? mode : 'all';
     db.prepare('UPDATE users SET pm_mode = ? WHERE id = ?').run(ok, userId);
     return ok;
   },
 
-  notify(userId, kind, text) {
-    touchDirty();
+  notify(userId, kind, text) {    touchDirty();
     const info = db.prepare('INSERT INTO notifications (user_id,kind,text,ts) VALUES (?,?,?,?)')
       .run(userId, kind, text, now());
     return { id: Number(info.lastInsertRowid), kind, text, ts: now(), seen: false };

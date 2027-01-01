@@ -251,6 +251,50 @@ function attach(io, ctx) {
         paused: false,
       };
     };
+    socket.on('mod:apply', ({ targetId, action, undo, minutes, reason } = {}, cb) => {
+      const u = me();
+      if (!u || !(u.rank >= 70)) return fail(cb, 'no_permission');
+      const id = Number(targetId || 0);
+      const target = store.userById(id);
+      if (!target) return fail(cb, 'user_not_found');
+      if (action === 'kick') {
+        for (const sk of byUser.get(id) || []) sk.emit('mod:kicked', { by: u.name, reason: reason || '' });
+        for (const sk of byUser.get(id) || []) sk.disconnect(true);
+      } else if (action === 'mute' || action === 'ban' || action === 'warn') {
+        if (action === 'ban') {
+          store.setBan(id, { on: !undo, hours: minutes ? minutes / 60 : 0, reason: reason || '' });
+          if (!undo) for (const sk of byUser.get(id) || []) sk.emit('mod:kicked', { by: u.name, reason: reason || 'محظور' });
+        } else if (action === 'mute') {
+          store.setSetting('mute:' + id, undo ? '' : String(Date.now() + Math.max(1, Number(minutes) || 10) * 60000));
+          for (const sk of byUser.get(id) || []) sk.emit('mod:muted', { until: undo ? 0 : Number(store.getSetting('mute:' + id, '0') || 0) });
+        } else {
+          store.warn(id, reason || '');
+          for (const sk of byUser.get(id) || []) sk.emit('mod:warned', { text: reason || 'تحذير إداري' });
+        }
+      }
+      return reply(cb, { user: publicUser(store.userById(id)), action, undo: !!undo });
+    });
+    socket.on('mod:warn', ({ targetId, reason } = {}, cb) => {
+      const u = me();
+      if (!u || !(u.rank >= 30)) return fail(cb, 'no_permission');
+      const id = Number(targetId || 0);
+      if (!store.userById(id)) return fail(cb, 'user_not_found');
+      store.warn(id, reason || '');
+      for (const sk of byUser.get(id) || []) sk.emit('mod:warned', { text: reason || 'تحذير إداري' });
+      return reply(cb, { user: publicUser(store.userById(id)) });
+    });
+    socket.on('mod:delete', ({ targetId } = {}, cb) => {
+      const u = me();
+      if (!u || !(u.rank >= 100)) return fail(cb, 'no_permission');
+      const id = Number(targetId || 0);
+      const target = store.userById(id);
+      if (!target || id === 1 || Number(target.rank) >= 100) return fail(cb, 'owner_protected');
+      store.deleteUser(id);
+      for (const sk of byUser.get(id) || []) sk.disconnect(true);
+      io.emit('user:erased', { id });
+      return reply(cb, { deleted: id });
+    });
+
     socket.on('profile:get', ({ userId } = {}, cb) => {
       const data = profilePayload(userId, socket.data.userId);
       if (!data) return fail(cb, 'user_not_found');

@@ -60,7 +60,10 @@ const PARTS = {
   rooms: () => ({ rooms: store.rooms() }),
   members,
   users: members,
-  banned: () => ({ banned: [] }),
+  banned: () => ({
+    banned: store.raw().prepare('SELECT * FROM users WHERE banned_until > ? ORDER BY banned_until DESC').all(Date.now())
+      .map((u) => ({ ...publicUser(u), until: u.banned_until, reason: u.ban_reason })),
+  }),
   muted: () => ({ muted: [] }),
   ips: () => ({ ips: [] }),
   logs: () => ({ logs: [] }),
@@ -101,31 +104,82 @@ async function handleAdmin(req, res, url, user, ctx) {
     const action = String(body.action || '');
     const done = (extra) => send(res, 200, { ok: true, part, action, ...extra });
 
-    // إعدادات الشحن: النص اللي بيظهر للعضو في «شراء رصيد» — زي المرجع بالظبط
-    if (part === 'settings' || part === 'shop') {
-      if (action === 'topup' || action === 'save') {
-        if (body.topup !== undefined) store.setSetting('topup', String(body.topup).slice(0, 2000));
-        for (const k of ['title', 'description']) if (body[k] !== undefined) store.setSetting(k, String(body[k]).slice(0, 300));
+    // إعدادات: أي مفتاح يتبعت بيتحفظ في settings (الشات/الغرف/الرسائل/الشحن)
+    if (part === 'settings' || part === 'shop' || part === 'chat' || part === 'messages') {
+      if (action === 'save' || action === 'topup' || action === 'set') {
+        const skip = new Set(['action', 'part']);
+        for (const [k, v] of Object.entries(body)) {
+          if (skip.has(k)) continue;
+          const val = typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v).slice(0, 4000);
+          store.setSetting(k, val);
+        }
         return done({ settings: store.settings() });
       }
     }
-    // رصيد العضو: زيادة أو تعيين (ده اللي بيخلّي الشحن يشتغل من غير بوابة)
+    // الغرف: إضافة/تعديل/حذف/ترتيب
+    if (part === 'rooms') {
+      if (action === 'add') return done({ id: store.addRoom(body), rooms: store.rooms() });
+      if (action === 'edit' || action === 'update' || action === 'save') {
+        const id = Number(body.id || body.roomId || 0);
+        if (!id) return send(res, 400, { error: 'bad_room' });
+        store.updateRoom(id, body);
+        return done({ rooms: store.rooms() });
+      }
+      if (action === 'delete' || action === 'remove') {
+        store.deleteRoom(Number(body.id || 0));
+        return done({ rooms: store.rooms() });
+      }
+      if (action === 'order' || action === 'move') {
+        store.moveRoom(Number(body.id || 0), body.dir === 'up' ? 'up' : 'down');
+        return done({ rooms: store.rooms() });
+      }
+    }
+    // الأعضاء: كل الأزرار اللي في اللوحة
     if (part === 'members' || part === 'users') {
       const id = Number(body.userId || body.id || 0);
       if (!id) return send(res, 400, { error: 'bad_user' });
       const target = store.userById(id);
       if (!target) return send(res, 404, { error: 'user_not_found' });
       if (action === 'gold' || action === 'addGold' || action === 'wallet') {
-        const value = Math.trunc(Number(body.gold ?? body.value ?? 0) || 0);
-        const next = action === 'addGold' ? store.addGold(id, value) : store.setGold(id, value);
+        const value = Math.trunc(Number(body.gold ?? body.amount ?? body.value ?? 0) || 0);
+        const next = action === 'addGold' || body.amount !== undefined ? store.addGold(id, value) : store.setGold(id, value);
         store.notify(id, 'wallet', `تم تحديث رصيدك: ${next}`);
         return done({ user: publicUser(store.userById(id)) });
       }
       if (action === 'rank') {
-        const db = store.raw();
-        const rank = Math.max(0, Math.min(100, Math.trunc(Number(body.rank) || 0)));
-        db.prepare('UPDATE users SET rank = ? WHERE id = ?').run(rank, id);
+        const rank = store.setRank(id, body.rank);
+        store.notify(id, 'rank', `تم تحديث رتبتك: ${rank}`);
         return done({ user: publicUser(store.userById(id)) });
+      }
+      if (action === 'tier') {
+        store.setTier(id, body.tier);
+        return done({ user: publicUser(store.userById(id)) });
+      }
+      if (action === 'verify') {
+        const on = body.on === undefined ? true : !!body.on;
+        store.setVerified(id, on);
+        store.notify(id, 'verify', on ? 'تم توثيق حسابك' : 'أُزيل توثيق حسابك');
+        return done({ user: publicUser(store.userById(id)) });
+      }
+      if (action === 'ban') {
+        const on = body.on === undefined ? true : !!body.on;
+        const out = store.setBan(id, { on, hours: body.hours, reason: body.reason });
+        if (on) store.notify(id, 'ban', `تم حظرك${body.reason ? ': ' + body.reason : ''}`);
+        return done({ user: publicUser(store.userById(id)), ban: out });
+      }
+      if (action === 'warn') {
+        const out = store.warn(id, body.reason || '');
+        return done({ user: publicUser(store.userById(id)), warnings: out.warnings });
+      }
+      if (action === 'rename') {
+        const name = String(body.name || '').trim().slice(0, 40);
+        if (name) store.raw().prepare('UPDATE users SET name = ?, name_lower = ? WHERE id = ?').run(name, name.toLowerCase(), id);
+        return done({ user: publicUser(store.userById(id)) });
+      }
+      if (action === 'delete') {
+        if (id === 1 || Number(target.rank) >= 100) return send(res, 403, { error: 'owner_protected' });
+        store.deleteUser(id);
+        return done({ deleted: id });
       }
     }
     return send(res, 200, { ok: true, part, action: 'recorded' });
