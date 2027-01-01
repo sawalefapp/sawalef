@@ -188,11 +188,16 @@ function attach(io, ctx) {
       { id: 4, title: 'احتفال', image: '/media/emoticon/animated/chat12-confetti.gif', cost: 100, secs: 5, motion: 'burst' },
     ].map((g) => ({ ...g, cat: 'all' }));
 
-    socket.on('gift:list', empty({
-      enabled: true,
-      gifts: GIFTS,
-      categories: [{ id: 'all', title: 'الكل' }],
-    }));
+    socket.on('gift:list', (_p, cb) => {
+      const u = me();
+      return reply(cb, {
+        enabled: true,
+        gifts: GIFTS,
+        categories: ['all'],
+        gold: u ? Number(u.gold || 0) : 0,
+        ruby: u ? Number(u.ruby || 0) : 0,
+      });
+    });
     socket.on('rank:sheet', empty({ ranks: [], tiers: [] }));
     socket.on('style:get', empty({}));
     const modStateFor = (viewer, targetId) => {
