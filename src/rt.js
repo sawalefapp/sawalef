@@ -4,6 +4,15 @@
 const { store, publicUser } = require('./store');
 const { SITE } = require('./config');
 
+function rtcIceServers() {
+  const servers = [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  ];
+  const url = process.env.TURN_URL;
+  if (url) servers.push({ urls: url.split(','), username: process.env.TURN_USERNAME || '', credential: process.env.TURN_CREDENTIAL || '' });
+  return servers;
+}
+
 function attach(io, ctx) {
   const presence = new Map(); // roomId -> Map(socketId -> userId)
   const byUser = new Map();   // userId -> Set(socket)
@@ -184,14 +193,54 @@ function attach(io, ctx) {
     socket.on('announce:pending', empty([]));
     socket.on('member:find', empty([]));
 
+    // ---------- إشارة WebRTC (محركنا بدل LiveKit) ----------
+    const rtcGroups = ctx.rtcGroups || (ctx.rtcGroups = new Map()); // key -> Set(userId)
+    const gkey = (scope, id) => scope + ':' + Number(id || 0);
+    const groupPeers = (key, exceptId) => {
+      const ids = [...(rtcGroups.get(key) || [])].filter((x) => x !== exceptId);
+      return ids.map((id) => ({ id, name: (store.userById(id) || {}).name || '' }));
+    };
+    const relayTo = (uid, ev, payload) => { for (const sk of byUser.get(uid) || []) sk.emit(ev, payload); };
+    socket.on('rtc:join', ({ scope = 'room', id } = {}, cb) => {
+      const u = me();
+      const key = gkey(scope, id);
+      if (!rtcGroups.has(key)) rtcGroups.set(key, new Set());
+      const peers = groupPeers(key, u.id);
+      rtcGroups.get(key).add(u.id);
+      socket.data.rtc = socket.data.rtc || new Set();
+      socket.data.rtc.add(key);
+      for (const p of peers) relayTo(p.id, 'rtc:peers', { scope, id: Number(id || 0), peers: groupPeers(key, p.id) });
+      reply(cb, { peers, ice: rtcIceServers() });
+    });
+    socket.on('rtc:leave', ({ scope = 'room', id } = {}) => {
+      const u = me();
+      const key = gkey(scope, id);
+      const g = rtcGroups.get(key);
+      if (g) g.delete(u.id);
+      socket.data.rtc && socket.data.rtc.delete(key);
+      for (const p of groupPeers(key, u.id)) relayTo(p.id, 'rtc:peers', { scope, id: Number(id || 0), peers: groupPeers(key, p.id) });
+    });
+    socket.on('rtc:offer', ({ to, sdp, kind } = {}) => { const u = me(); relayTo(Number(to), 'rtc:offer', { from: u.id, sdp, kind }); });
+    socket.on('rtc:answer', ({ to, sdp } = {}) => { const u = me(); relayTo(Number(to), 'rtc:answer', { from: u.id, sdp }); });
+    socket.on('rtc:ice', ({ to, candidate } = {}) => { const u = me(); relayTo(Number(to), 'rtc:ice', { from: u.id, candidate }); });
+    socket.on('disconnect', () => {
+      const u = me();
+      for (const key of socket.data.rtc || []) {
+        const g = rtcGroups.get(key);
+        if (g) g.delete(u.id);
+        const [scope, id] = key.split(':');
+        for (const p of groupPeers(key, u.id)) relayTo(p.id, 'rtc:peers', { scope, id: Number(id), peers: groupPeers(key, p.id) });
+      }
+    });
+
     const off = (code) => (_p, cb) => fail(cb, code);
-    socket.on('voice:token', off('voice_unavailable'));
+    socket.on('voice:token', ({ roomId } = {}, cb) => reply(cb, { url: 'native', token: String(roomId || 0), ice: rtcIceServers() }));
     socket.on('voice:talk', off('voice_unavailable'));
     socket.on('voice:stop', off('voice_unavailable'));
     socket.on('voice:seat', off('voice_unavailable'));
-    socket.on('call:token', off('voice_unavailable'));
+    socket.on('call:token', ({ peerId } = {}, cb) => reply(cb, { url: 'native', token: String(peerId || 0), ice: rtcIceServers() }));
     socket.on('call:start', off('call_offline'));
-    socket.on('cast:start', off('cast_unavailable'));
+    socket.on('cast:start', ({ roomId, video } = {}, cb) => reply(cb, { url: 'native', token: String(roomId || 0), video: !!video, ice: rtcIceServers() }));
     socket.on('cast:watch', off('cast_unavailable'));
     socket.on('wall:post', off('no_permission'));
     socket.on('status:add', off('stories_off'));
