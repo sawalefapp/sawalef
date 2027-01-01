@@ -127,3 +127,13 @@
   min-width: 0;
 }
 .mname { max-width: 100%; display: inline-block; vertical-align: bottom; }
+
+/* منع تكسير الأسماء حرف حرف لما العمود يضيق (390): ellipsis بدل التكسير. */
+.mname, .mname *, .mname span {
+  overflow-wrap: normal !important;
+  word-break: keep-all !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  max-width: 100%;
+}
