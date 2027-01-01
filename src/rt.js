@@ -149,7 +149,6 @@ function attach(io, ctx) {
     socket.on('gift:send', ({ targetId, giftId, qty } = {}, cb) => {
       const sender = store.userById(socket.data.userId);
       if (!sender) return fail(cb, 'unauthorized');
-      if (sender.is_guest) return fail(cb, 'upgrade_guest');
       const gift = GIFTS.find((g) => g.id === Number(giftId));
       if (!gift) return fail(cb, 'gift_not_found');
       const target = store.userById(Number(targetId));
