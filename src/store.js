@@ -100,6 +100,11 @@ CREATE TABLE IF NOT EXISTS pm_messages (
   del_from INTEGER NOT NULL DEFAULT 0,
   del_to   INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT ''
+);
+
 CREATE INDEX IF NOT EXISTS idx_pm_pair ON pm_messages (from_id, to_id, id);
 CREATE INDEX IF NOT EXISTS idx_pm_to ON pm_messages (to_id, id);
 `;
@@ -363,6 +368,32 @@ const store = {
     db.prepare('UPDATE pm_messages SET del_to = 1 WHERE to_id = ?').run(userId);
     return { ok: true };
   },
+  getSetting(key, fallback = '') {
+    const r = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+    return r ? r.value : fallback;
+  },
+  setSetting(key, value) {
+    touchDirty();
+    db.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(String(key), String(value ?? ''));
+    return this.getSetting(key);
+  },
+  settings() {
+    const out = {};
+    for (const r of db.prepare('SELECT key,value FROM settings').all()) out[r.key] = r.value;
+    return out;
+  },
+  setGold(userId, gold) {
+    touchDirty();
+    const g = Math.max(0, Math.min(100000000, Math.trunc(Number(gold) || 0)));
+    db.prepare('UPDATE users SET gold = ? WHERE id = ?').run(g, userId);
+    return g;
+  },
+  addGold(userId, delta) {
+    const u = this.userById(userId);
+    if (!u) return null;
+    return this.setGold(userId, u.gold + Math.trunc(Number(delta) || 0));
+  },
+
   setPmMode(userId, mode) {
     touchDirty();
     const ok = ['all', 'friends', 'nobody'].includes(mode) ? mode : 'all';
@@ -403,7 +434,8 @@ function snapshot() {
   const notifications = db.prepare('SELECT * FROM notifications ORDER BY id DESC LIMIT 2000').all().reverse();
   const pm = db.prepare('SELECT * FROM pm_messages ORDER BY id DESC LIMIT ?').all(SNAP_MSG_LIMIT).reverse();
   const sessions = db.prepare('SELECT * FROM sessions WHERE expires_at > ?').all(Date.now());
-  return { v: 1, at: Date.now(), users, rooms, messages, notifications, pm, sessions };
+  const settings = db.prepare('SELECT key,value FROM settings').all();
+  return { v: 1, at: Date.now(), users, rooms, messages, notifications, pm, sessions, settings };
 }
 
 function isEmpty() {
@@ -418,6 +450,7 @@ function restore(snap) {
   const insRoom = db.prepare(`INSERT OR REPLACE INTO rooms (id,name,description,topic,icon,kind,mics,mic_on,mic_seats,mic_rank,mic_style,songs,cast,cast_start,cast_watch,max_users,pinned,access,locked)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   const insMsg = db.prepare(`INSERT OR REPLACE INTO messages (id,room_id,user_id,kind,text,media,reply_id,ts,deleted) VALUES (?,?,?,?,?,?,?,?,?)`);
+  const insSetting = db.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)');
   const insPm = db.prepare(`INSERT OR REPLACE INTO pm_messages (id,from_id,to_id,text,media,ts,read_at,del_from,del_to) VALUES (?,?,?,?,?,?,?,?,?)`);
   const insNotif = db.prepare(`INSERT OR REPLACE INTO notifications (id,user_id,kind,text,ts,seen) VALUES (?,?,?,?,?,?)`);
   const insSess = db.prepare(`INSERT OR REPLACE INTO sessions (token,user_id,device,created_at,expires_at) VALUES (?,?,?,?,?)`);
@@ -426,6 +459,7 @@ function restore(snap) {
     for (const u of snap.users || []) insUser.run(u.id, u.name, u.name_lower, u.password_hash, u.gender, u.rank, u.rank_key, u.avatar, u.is_guest, u.gold, u.ruby, u.tier, u.verified, u.hidden, u.title, u.title_color, u.pm_mode || 'all', u.created_at, u.last_seen);
     for (const r of snap.rooms || []) insRoom.run(r.id, r.name, r.description, r.topic, r.icon, r.kind, r.mics, r.mic_on, r.mic_seats, r.mic_rank, r.mic_style, r.songs, r.cast, r.cast_start, r.cast_watch, r.max_users, r.pinned, r.access, r.locked);
     for (const m of snap.messages || []) insMsg.run(m.id, m.room_id, m.user_id, m.kind, m.text, m.media, m.reply_id, m.ts, m.deleted);
+    for (const t of snap.settings || []) insSetting.run(t.key, t.value);
     for (const m of snap.pm || []) insPm.run(m.id, m.from_id, m.to_id, m.text, m.media, m.ts, m.read_at, m.del_from, m.del_to);
     for (const n of snap.notifications || []) insNotif.run(n.id, n.user_id, n.kind, n.text, n.ts, n.seen);
     for (const t of snap.sessions || []) insSess.run(t.token, t.user_id, t.device, t.created_at, t.expires_at);

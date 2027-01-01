@@ -182,6 +182,7 @@ async function handleApi(req, res, url, ctx) {
       frame: null,
       bg: null,
       music: null,
+      topup: store.getSetting('topup', ''),
       items: [],
       looks: [],
       packs: [],

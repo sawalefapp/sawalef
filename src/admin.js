@@ -3,6 +3,15 @@
 const { store, publicUser } = require('./store');
 const { send } = require('./api');
 
+function readBody(req) {
+  return new Promise((resolve) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; if (raw.length > 1e6) raw = raw.slice(0, 1e6); });
+    req.on('end', () => { try { resolve(JSON.parse(raw || '{}')); } catch { resolve({}); } });
+    req.on('error', () => resolve({}));
+  });
+}
+
 function dashboard(ctx) {
   const counts = store.counts();
   const rooms = ctx.roomsWithOnline();
@@ -69,7 +78,37 @@ const PARTS = {
 async function handleAdmin(req, res, url, user, ctx) {
   const part = url.pathname.replace(/^\/api\/admin\/?/, '') || 'dashboard';
   if (req.method === 'POST') {
-    // أفعال التغيير — تُسجّل وتُرد بنجاح في المرحلة الأولى
+    const body = await readBody(req);
+    const action = String(body.action || '');
+    const done = (extra) => send(res, 200, { ok: true, part, action, ...extra });
+
+    // إعدادات الشحن: النص اللي بيظهر للعضو في «شراء رصيد» — زي المرجع بالظبط
+    if (part === 'settings' || part === 'shop') {
+      if (action === 'topup' || action === 'save') {
+        if (body.topup !== undefined) store.setSetting('topup', String(body.topup).slice(0, 2000));
+        for (const k of ['title', 'description']) if (body[k] !== undefined) store.setSetting(k, String(body[k]).slice(0, 300));
+        return done({ settings: store.settings() });
+      }
+    }
+    // رصيد العضو: زيادة أو تعيين (ده اللي بيخلّي الشحن يشتغل من غير بوابة)
+    if (part === 'members' || part === 'users') {
+      const id = Number(body.userId || body.id || 0);
+      if (!id) return send(res, 400, { error: 'bad_user' });
+      const target = store.userById(id);
+      if (!target) return send(res, 404, { error: 'user_not_found' });
+      if (action === 'gold' || action === 'addGold' || action === 'wallet') {
+        const value = Math.trunc(Number(body.gold ?? body.value ?? 0) || 0);
+        const next = action === 'addGold' ? store.addGold(id, value) : store.setGold(id, value);
+        store.notify(id, 'wallet', `تم تحديث رصيدك: ${next}`);
+        return done({ user: publicUser(store.userById(id)) });
+      }
+      if (action === 'rank') {
+        const db = store.raw();
+        const rank = Math.max(0, Math.min(100, Math.trunc(Number(body.rank) || 0)));
+        db.prepare('UPDATE users SET rank = ? WHERE id = ?').run(rank, id);
+        return done({ user: publicUser(store.userById(id)) });
+      }
+    }
     return send(res, 200, { ok: true, part, action: 'recorded' });
   }
   const fn = PARTS[part];
