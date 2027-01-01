@@ -74,10 +74,14 @@ const PARTS = {
   tiers: () => {
     const db = store.raw();
     const defs = [
-      { key: 'silver', name: 'فضية', order: 1, icon: 'star_fill' },
-      { key: 'gold', name: 'ذهبية', order: 2, icon: 'star_fill' },
-      { key: 'premium', name: 'مميزة', order: 3, icon: 'crown_fill' },
-      { key: 'vip', name: 'VIP', order: 4, icon: 'crown_fill' },
+      { key: 'vip', name: 'VIP', order: 1, icon: 'crown_fill' },
+      { key: 'premium', name: 'مميزة', order: 2, icon: 'star_fill' },
+      { key: 'gold', name: 'ذهبية', order: 3, icon: 'star_fill' },
+      { key: 'silver', name: 'فضية', order: 4, icon: 'star_fill' },
+      { key: 'diamond', name: 'ألماس', order: 5, icon: 'star_fill' },
+      { key: 'platinum', name: 'بلاتينية', order: 6, icon: 'star_fill' },
+      { key: 'bronze', name: 'برونزية', order: 7, icon: 'star_fill' },
+      { key: 'basic', name: 'أساسية', order: 8, icon: 'star_fill' },
     ];
     const tiers = {};
     const counts = {};
