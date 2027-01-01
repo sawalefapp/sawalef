@@ -6,7 +6,10 @@ async function enter(name,seat){
   const br=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args});
   const p=await br.newPage(); await p.setViewport({width:1440,height:900});
   await p.goto(B+'/',{waitUntil:'networkidle2',timeout:90000});
-  await p.evaluate(async(n)=>{localStorage.setItem('codely-ver','adv');await fetch('/api/auth/guest',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:n,gender:1})});},name);
+  await p.evaluate(async(n)=>{localStorage.setItem('codely-ver','adv');
+    const r=await fetch('/api/auth/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:n,password:'Test12345',gender:1})});
+    if(!r.ok){await fetch('/api/auth/guest',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:n,gender:1})});}
+  },name);
   await p.reload({waitUntil:'networkidle2',timeout:90000});
   await sleep(3500);
   for(let k=0;k<4;k++){await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/^(إغلاق|متابعة)$/.test((x.textContent||'').trim()));b&&b.click();});await sleep(400);}
