@@ -185,13 +185,21 @@
   }
   function paintBgSwatches() {
     if (!bgMap || !bgMap.size) return;
-    document.querySelectorAll('.overlay .z44q, .overlay .zfsq').forEach((card) => {
+    document.querySelectorAll('.overlay .zgeq, .overlay .z44q, .overlay .zfsq').forEach((card) => {
       if (card.dataset.swBg) return;
       const txt = (card.textContent || '').trim();
       let code = '';
       for (const [name, c] of bgMap) { if (txt.indexOf(name) > -1) { code = c; break; } }
       if (!code) return;
       if (card.querySelector('[class*="bg_"]')) { card.dataset.swBg = '1'; return; }
+      const holder = card.querySelector('.zfqq') || card.querySelector('.zg3q');
+      if (holder) {
+        holder.classList.add(code);
+        holder.style.borderRadius = '8px';
+        holder.style.padding = '6px 8px';
+        card.dataset.swBg = '1';
+        return;
+      }
       const chip = document.createElement('span');
       chip.className = code;
       chip.style.cssText = 'display:block;height:26px;border-radius:8px;margin:2px 0 4px';
