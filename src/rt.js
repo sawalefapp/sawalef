@@ -189,7 +189,32 @@ function attach(io, ctx) {
     }));
     socket.on('rank:sheet', empty({ ranks: [], tiers: [] }));
     socket.on('style:get', empty({}));
-    socket.on('mod:state', empty({}));
+    socket.on('mod:state', ({ targetId } = {}, cb) => {
+      const u = me();
+      const t = store.userById(Number(targetId || 0));
+      const staff = !!u && u.rank >= 70;
+      const mod = !!u && u.rank >= 30;
+      return reply(cb, {
+        can: {
+          mute: mod, mmute: mod, pmute: mod, hmute: mod, ghost: staff,
+          kick: staff, ban: staff, warn: mod, remove: staff, fortban: !!u && u.rank >= 100,
+        },
+        until: {},
+        warn: t ? Number(t.warnings || 0) : 0,
+        remove: staff,
+      });
+    });
+    socket.on('fortban:apply', ({ targetId, reason } = {}, cb) => {
+      const u = me();
+      if (!u || !(u.rank >= 100)) return fail(cb, 'no_permission');
+      const id = Number(targetId || 0);
+      const target = store.userById(id);
+      if (!target || id === 1 || Number(target.rank) >= 100) return fail(cb, 'owner_protected');
+      store.setBan(id, { on: true, hours: 0, reason: reason || 'حظر نهائي' });
+      for (const sk of byUser.get(id) || []) sk.emit('mod:kicked', { by: u.name, reason: reason || 'حظر نهائي' });
+      for (const sk of byUser.get(id) || []) sk.disconnect(true);
+      return reply(cb, { user: publicUser(store.userById(id)) });
+    });
     // ---------- الإعلانات ----------
     // الواجهة بتقرا announce:list.items و announce:pending كمصفوفة، وannounce:send بيرجّع الإعلان نفسه
     const ANNOUNCES = ctx.announces || (ctx.announces = []);
