@@ -47,3 +47,72 @@
     U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
     U+FE0F, U+200D, U+1F000-1FAFF;
 }
+
+/* تغطية الإيموجي لعيل الخطوط التانية اللي المرجع بيستخدمها (توستات، عناوين، أسماء). */
+@font-face{font-family:"Tajawal";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/noto-emoji.woff2) format("woff2");unicode-range:U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
+    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
+    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+200D, U+1F000-1FAFF;}
+@font-face{font-family:"Comfortaa";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/noto-emoji.woff2) format("woff2");unicode-range:U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
+    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
+    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+200D, U+1F000-1FAFF;}
+@font-face{font-family:"Lemonada";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/noto-emoji.woff2) format("woff2");unicode-range:U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
+    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
+    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+200D, U+1F000-1FAFF;}
+@font-face{font-family:"Charm";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/noto-emoji.woff2) format("woff2");unicode-range:U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
+    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
+    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+200D, U+1F000-1FAFF;}
+@font-face{font-family:"Signika";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/noto-emoji.woff2) format("woff2");unicode-range:U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
+    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
+    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+200D, U+1F000-1FAFF;}
+@font-face{font-family:"Quicksand";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/noto-emoji.woff2) format("woff2");unicode-range:U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
+    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
+    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+200D, U+1F000-1FAFF;}
+@font-face{font-family:"Merienda";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/noto-emoji.woff2) format("woff2");unicode-range:U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
+    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
+    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+200D, U+1F000-1FAFF;}
+@font-face{font-family:"Kalam";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/noto-emoji.woff2) format("woff2");unicode-range:U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
+    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
+    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+200D, U+1F000-1FAFF;}
+@font-face{font-family:"Grenze Gotisch";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/noto-emoji.woff2) format("woff2");unicode-range:U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
+    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
+    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+200D, U+1F000-1FAFF;}
+@font-face{font-family:"Grandstander";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/noto-emoji.woff2) format("woff2");unicode-range:U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
+    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
+    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+200D, U+1F000-1FAFF;}
+@font-face{font-family:"Amita";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/noto-emoji.woff2) format("woff2");unicode-range:U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
+    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
+    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+200D, U+1F000-1FAFF;}
+@font-face{font-family:"Turret Road";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/noto-emoji.woff2) format("woff2");unicode-range:U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
+    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
+    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+200D, U+1F000-1FAFF;}
+@font-face{font-family:"Sansita";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/noto-emoji.woff2) format("woff2");unicode-range:U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
+    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
+    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+200D, U+1F000-1FAFF;}
+@font-face{font-family:"Averia Libre";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/noto-emoji.woff2) format("woff2");unicode-range:U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
+    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
+    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+200D, U+1F000-1FAFF;}
+@font-face{font-family:"Segoe UI";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/noto-emoji.woff2) format("woff2");unicode-range:U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
+    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
+    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+200D, U+1F000-1FAFF;}
+@font-face{font-family:"Tahoma";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/noto-emoji.woff2) format("woff2");unicode-range:U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
+    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
+    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+200D, U+1F000-1FAFF;}
+
+/* التوست نصه قصير، فبنحدد عيلته صراحةً عشان الإيموجي يترسم من خطنا. */
+.toast{font-family:"Suwalif Emoji","Noto Sans Arabic",Tahoma,sans-serif}
