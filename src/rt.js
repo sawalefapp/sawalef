@@ -93,6 +93,8 @@ function attach(io, ctx) {
       if (!socket.data.rooms.has(room.id)) return fail(cb, 'not_in_room');
       const body = String(text || '').slice(0, SITE.messageMax);
       if (!body && !upload) return fail(cb, 'empty');
+      const mutedUntil = Number(store.getSetting('mute:' + u.id, '0') || 0);
+      if (mutedUntil > Date.now()) return fail(cb, 'muted');
       if (body) {
         const last = store.history(room.id, 0, 1)[0];
         if (last && last.user && last.user.id === u.id && last.text === body && Date.now() - last.ts < 1500) return fail(cb, 'msg_same');
@@ -143,6 +145,8 @@ function attach(io, ctx) {
       reply(cb, { peer: publicUser(peer), messages, canSend: !pmCanSend(u, peer), min: 0 });
     });
     socket.on('pm:send', ({ peerId, text, upload } = {}, cb) => {
+      const mm = Number(store.getSetting('mute:' + me().id, '0') || 0);
+      if (mm > Date.now()) return fail(cb, 'muted');
       const u = me();
       const peer = store.userById(Number(peerId));
       if (!peer) return fail(cb, 'user_not_found');
@@ -150,6 +154,8 @@ function attach(io, ctx) {
       if (blocked) return fail(cb, blocked);
       const body = String(text || '').slice(0, SITE.messageMax);
       if (!body && !upload) return fail(cb, 'empty');
+      const mutedUntil = Number(store.getSetting('mute:' + u.id, '0') || 0);
+      if (mutedUntil > Date.now()) return fail(cb, 'muted');
       const msg = store.pmAdd({ fromId: u.id, toId: peer.id, text: body, media: String(upload || '') });
       emitToUser(peer.id, 'pm:new', { message: msg, peer: publicUser(u) });
       for (const sk of byUser.get(u.id) || []) sk.emit('pm:new', { message: msg, peer: publicUser(peer) });
