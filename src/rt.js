@@ -190,8 +190,29 @@ function attach(io, ctx) {
     socket.on('rank:sheet', empty({ ranks: [], tiers: [] }));
     socket.on('style:get', empty({}));
     socket.on('mod:state', empty({}));
-    socket.on('announce:list', empty([]));
-    socket.on('announce:pending', empty([]));
+    // ---------- الإعلانات ----------
+    // الواجهة بتقرا announce:list.items و announce:pending كمصفوفة، وannounce:send بيرجّع الإعلان نفسه
+    const ANNOUNCES = ctx.announces || (ctx.announces = []);
+    socket.on('announce:list', (_p, cb) => reply(cb, { items: ANNOUNCES.slice(0, 50) }));
+    socket.on('announce:pending', ({ after } = {}, cb) => reply(cb, ANNOUNCES.filter((a) => a.id > Number(after || 0))));
+    socket.on('announce:send', ({ text } = {}, cb) => {
+      const u = me();
+      const t = String(text || '').trim();
+      if (!t) return fail(cb, 'empty');
+      if (!(u.rank >= 70)) return fail(cb, 'no_permission');
+      const item = { id: Date.now(), text: t, date: Math.floor(Date.now() / 1000), from: publicUser(u) };
+      ANNOUNCES.unshift(item);
+      io.emit('announce:new', item);
+      return reply(cb, item);
+    });
+    socket.on('announce:delete', ({ id } = {}, cb) => {
+      const u = me();
+      if (!(u.rank >= 70)) return fail(cb, 'no_permission');
+      const at = ANNOUNCES.findIndex((a) => a.id === Number(id));
+      if (at >= 0) ANNOUNCES.splice(at, 1);
+      io.emit('announce:removed', { id: Number(id) });
+      return reply(cb, { ok: true });
+    });
     socket.on('member:find', empty([]));
 
     // ---------- الملف الشخصي ----------
