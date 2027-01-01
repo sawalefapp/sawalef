@@ -196,7 +196,10 @@ class Store {
         const run = s.run.bind(s);
         s.run = (...args) => {
           const out = run(...args);
-          journal.append(sql, args).catch(() => {});
+          // Only statements that actually changed a row go in the journal: the
+          // session-cleanup DELETE runs every 25s and would otherwise write a
+          // no-op line forever.
+          if (!out || out.changes !== 0) journal.append(sql, args).catch(() => {});
           return out;
         };
       }
