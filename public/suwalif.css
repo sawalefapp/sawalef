@@ -151,3 +151,7 @@ body:not(.in-chat) #root{display:none}
 .reply-x { border: 0; background: transparent; font-size: 20px; line-height: 1; color: #a08a70; cursor: pointer; padding: 0 4px; }
 .mreply { display: block; max-width: 100%; margin: 3px 0 2px; padding: 4px 8px; border: 0; border-inline-start: 3px solid #d9a45b; border-radius: 6px; background: #fdf3e6; color: #6f5b45; font: inherit; font-size: 12.5px; text-align: start; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mreply b { color: #8a5a1c; }
+
+/* عدّاد الإشعارات على الجرس */
+.notif-badge { position: absolute; top: -4px; inset-inline-end: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 9px; background: #e2574c; color: #fff; font-size: 10.5px; line-height: 16px; font-weight: 700; text-align: center; box-shadow: 0 0 0 2px #fff; }
+[aria-label="الإشعارات"] { position: relative; }
