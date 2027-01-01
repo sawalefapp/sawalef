@@ -194,19 +194,19 @@ function attach(io, ctx) {
     socket.on('wall:list', empty({ posts: [] }));
     socket.on('wall:comments', empty([]));
     socket.on('status:list', empty({ others: [], mine: [], seen: 0 }));
-    const GIFTS = [
-      { id: 1, title: 'قلب', image: '/media/emoticon/animated/chat12-beating-heart.gif', cost: 10, secs: 3, motion: 'float' },
-      { id: 2, title: 'وردة', image: '/media/emoticon/animated/chat12-rose.gif', cost: 25, secs: 3, motion: 'float' },
-      { id: 3, title: 'بوسة', image: '/media/emoticon/animated/chat12-cheek-kiss.gif', cost: 50, secs: 4, motion: 'burst' },
-      { id: 4, title: 'احتفال', image: '/media/emoticon/animated/chat12-confetti.gif', cost: 100, secs: 5, motion: 'burst' },
-    ].map((g) => ({ ...g, cat: 'هدايا' }));
+    // كتالوج الهدايا من أصول المرجع (data/gifts.json): 33 هدية في 3 تصنيفات
+    let GIFT_DATA = { categories: [], gifts: [] };
+    try {
+      GIFT_DATA = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'data', 'gifts.json'), 'utf8'));
+    } catch { /* ملف مش موجود */ }
+    const GIFTS = (GIFT_DATA.gifts || []).map((g) => ({ ...g }));
 
     socket.on('gift:list', (_p, cb) => {
       const u = me();
       return reply(cb, {
         enabled: true,
         gifts: GIFTS,
-        categories: ['هدايا'],
+        categories: GIFT_DATA.categories && GIFT_DATA.categories.length ? GIFT_DATA.categories : ['افتراضي'],
         gold: u ? Number(u.gold || 0) : 0,
         ruby: u ? Number(u.ruby || 0) : 0,
       });
