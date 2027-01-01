@@ -693,6 +693,19 @@ function profilePayload(row, viewerId, online = false) {
     rooms: [],
     gifts: [],
     paused: false,
+    can: {
+      cover: true,
+      avatar: true,
+      name: true,
+      about: true,
+      age: true,
+      gender: true,
+      country: true,
+      language: true,
+      relation: true,
+      music: false,
+      pbg: false,
+    },
   };
 }
 
