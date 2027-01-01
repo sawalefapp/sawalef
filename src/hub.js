@@ -255,7 +255,15 @@ class Hub {
   }
 
   helloGuest(s, msg) {
-    const nick = cleanNickname(msg.nickname, this.maxNick);
+    let nick = cleanNickname(msg.nickname, this.maxNick);
+    // زائر جديد من غير اسم: بندخله باسم مؤقت زي موقع المرجع، ويقدر يغيّره بعدين
+    if (!String(msg.nickname || '').trim() && Array.from(nick).length < 2) {
+      let tries = 0;
+      do {
+        nick = 'ضيف' + String(1000 + Math.floor(Math.random() * 9000));
+        tries += 1;
+      } while (tries < 12 && (this.byNick.has(normalizeNick(nick)) || this.store.getIdentityByUsername(nick)));
+    }
     if (Array.from(nick).length < 2) return s.error('nickname_short', 'الاسم لازم يكون حرفين على الأقل.');
     if (RESERVED_NICKS.has(nick.toLowerCase())) {
       return s.error('nickname_reserved', 'الاسم ده محجوز للنظام. اختار اسم تاني.');
