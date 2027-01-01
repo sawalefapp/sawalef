@@ -195,21 +195,21 @@ function attach(io, ctx) {
     }));
     socket.on('rank:sheet', empty({ ranks: [], tiers: [] }));
     socket.on('style:get', empty({}));
-    socket.on('mod:state', ({ targetId } = {}, cb) => {
-      const u = me();
+    const modStateFor = (viewer, targetId) => {
       const t = store.userById(Number(targetId || 0));
-      const staff = !!u && u.rank >= 70;
-      const mod = !!u && u.rank >= 30;
-      return reply(cb, {
+      const staff = !!viewer && viewer.rank >= 70;
+      const mod = !!viewer && viewer.rank >= 30;
+      return {
         can: {
           mute: mod, mmute: mod, pmute: mod, hmute: mod, ghost: staff,
-          kick: staff, ban: staff, warn: mod, remove: staff, fortban: !!u && u.rank >= 100,
+          kick: staff, ban: staff, warn: mod, remove: staff, fortban: !!viewer && viewer.rank >= 100,
         },
         until: {},
         warn: t ? Number(t.warnings || 0) : 0,
         remove: staff,
-      });
-    });
+      };
+    };
+    socket.on('mod:state', ({ targetId } = {}, cb) => reply(cb, modStateFor(me(), targetId)));
     socket.on('fortban:apply', ({ targetId, reason } = {}, cb) => {
       const u = me();
       if (!u || !(u.rank >= 100)) return fail(cb, 'no_permission');
@@ -303,7 +303,7 @@ function attach(io, ctx) {
           for (const sk of byUser.get(id) || []) sk.emit('mod:warned', { text: reason || 'تحذير إداري' });
         }
       }
-      return reply(cb, { user: publicUser(store.userById(id)), action, undo: !!undo });
+      return reply(cb, modStateFor(u, id));
     });
     socket.on('mod:warn', ({ targetId, reason } = {}, cb) => {
       const u = me();
@@ -312,7 +312,7 @@ function attach(io, ctx) {
       if (!store.userById(id)) return fail(cb, 'user_not_found');
       store.warn(id, reason || '');
       for (const sk of byUser.get(id) || []) sk.emit('mod:warned', { text: reason || 'تحذير إداري' });
-      return reply(cb, { user: publicUser(store.userById(id)) });
+      return reply(cb, modStateFor(u, id));
     });
     socket.on('mod:delete', ({ targetId } = {}, cb) => {
       const u = me();
