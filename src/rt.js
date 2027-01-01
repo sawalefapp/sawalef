@@ -208,8 +208,8 @@ function attach(io, ctx) {
           const out = {};
           if (!t) return out;
           const muteUntil = Number(store.getSetting('mute:' + t.id, '0') || 0);
-          if (muteUntil > Date.now()) { out.mute = muteUntil; out.mmute = muteUntil; }
-          if (Number(t.banned_until || 0) > Date.now()) out.ban = Number(t.banned_until);
+          if (muteUntil > Date.now()) { out.mute = Math.floor(muteUntil / 1000); out.mmute = Math.floor(muteUntil / 1000); }
+          if (Number(t.banned_until || 0) > Date.now()) out.ban = Math.floor(Number(t.banned_until) / 1000);
           return out;
         })(),
         warn: t ? Number(t.warnings || 0) : 0,
