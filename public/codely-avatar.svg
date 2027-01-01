@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200"><rect width="200" height="200" fill="#fff4ea"/><g transform="translate(37 42)"><path d="M12 50a26 26 0 0 1 26-26h34a26 26 0 0 1 26 26v14a26 26 0 0 1-26 26H46L26 108V88A26 26 0 0 1 12 66z" fill="#e07430"/><path d="M34 34a22 22 0 0 1 22-22h36a22 22 0 0 1 22 22v18a22 22 0 0 1-22 22h-6l6 20-26-20H56a22 22 0 0 1-22-22z" fill="#6ca93e" stroke="#fff" stroke-width="6" paint-order="stroke"/><g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M61 32 50 43l11 11M87 32l11 11-11 11M78 29l-8 28"/></g></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="سوالف">
+  <defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f08a3c"/><stop offset="1" stop-color="#c85a1e"/></linearGradient></defs>
+  <circle cx="60" cy="60" r="60" fill="url(#a)"/>
+  <path d="M32 46c0-5 4-9 9-9h38c5 0 9 4 9 9v20c0 5-4 9-9 9H62l-14 12V75h-7c-5-.2-9-4.2-9-9z" fill="#fff" opacity=".95"/>
+  <text x="60" y="66" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="26" font-weight="700" fill="#c85a1e">س</text>
+</svg>
