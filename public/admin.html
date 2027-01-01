@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e55614">
+<title>لوحة الإدارة — سوالف</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+</head>
+<body class="admin-body">
+<header class="admin-top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">س</div>
+    <h1>لوحة الإدارة</h1>
+  </div>
+  <div class="admin-top-actions">
+    <span class="pill" id="connState">جارٍ الاتصال…</span>
+    <a class="btn ghost" href="/">رجوع للدردشة</a>
+  </div>
+</header>
+
+<main class="admin-main" id="adminMain">
+  <p class="admin-note" id="adminNote" hidden></p>
+
+  <section class="admin-grid">
+    <div class="card"><h2>إحصائيات</h2><div class="stats" id="stats"></div></div>
+
+    <div class="card">
+      <h2>إعدادات الموقع</h2>
+      <form id="settingsForm" class="admin-form"></form>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>الغرف</h2>
+    <div class="table-wrap"><table class="admin-table" id="roomsTable"></table></div>
+  </section>
+
+  <section class="admin-grid">
+    <div class="card">
+      <h2>المتواجدون الآن</h2>
+      <div class="table-wrap"><table class="admin-table" id="onlineTable"></table></div>
+    </div>
+    <div class="card">
+      <h2>الحسابات</h2>
+      <div class="table-wrap"><table class="admin-table" id="accountsTable"></table></div>
+    </div>
+  </section>
+
+  <section class="admin-grid">
+    <div class="card">
+      <h2>الحظرات</h2>
+      <div class="table-wrap"><table class="admin-table" id="bansTable"></table></div>
+    </div>
+    <div class="card">
+      <h2>سجل الإجراءات</h2>
+      <div class="table-wrap"><table class="admin-table" id="auditTable"></table></div>
+    </div>
+  </section>
+</main>
+
+<script src="/admin.js"></script>
+</body>
+</html>

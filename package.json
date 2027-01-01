@@ -1,0 +1,22 @@
+{
+  "name": "sawalef-chat",
+  "version": "1.0.0",
+  "description": "منصة دردشة عربية: غرف، رسائل لحظية عبر WebSocket، خاص، إدارة. بدون أي اعتماديات خارجية.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node seed.js",
+    "test": "node test/e2e.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.3.0"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "framework7-icons": "^5.0.5"
+  }
+}
