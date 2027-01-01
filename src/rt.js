@@ -174,7 +174,7 @@ function attach(io, ctx) {
     });
     socket.on('wall:list', empty({ posts: [] }));
     socket.on('wall:comments', empty([]));
-    socket.on('status:list', empty([]));
+    socket.on('status:list', empty({ others: [], mine: [], seen: 0 }));
     const GIFTS = [
       { id: 1, title: 'قلب', image: '/media/emoticon/animated/chat12-beating-heart.gif', cost: 10, secs: 3, motion: 'float' },
       { id: 2, title: 'وردة', image: '/media/emoticon/animated/chat12-rose.gif', cost: 25, secs: 3, motion: 'float' },
