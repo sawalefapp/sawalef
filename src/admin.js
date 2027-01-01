@@ -74,7 +74,7 @@ const PARTS = {
   words: () => ({ words: [] }),
   live: () => ({ live: [] }),
   // طلبات التوثيق — الواجهة بتقرا fee/months/pending.length
-  verify: () => ({ pending: [], members: [], fee: 0, months: [] }),
+  verify: () => ({ pending: [], verified: [], members: [], fee: 0, months: [] }),
   fortban: () => ({ bans: [], links: [], attempts: [] }),
   announcements: () => ({ items: [] }),
   'auto-messages': () => ({ items: [], messages: [] }),
@@ -87,7 +87,7 @@ const PARTS = {
 
 // أي جزء لسه مش مبني بيرجّع شكل فاضي شامل بدل {} عشان مايوقّعش الصفحة البيضا
 const EMPTY_PART = {
-  items: [], list: [], rows: [], data: [], pending: [], members: [], users: [], logs: [],
+  items: [], list: [], rows: [], data: [], pending: [], verified: [], members: [], users: [], logs: [],
   rooms: [], banned: [], muted: [], ips: [], inbox: [], sales: [], gifts: [], categories: [],
   store: [], tiers: [], staff: [], fakes: [], words: [], live: [], stories: [], pages: [],
   stations: [], filters: [], messages: [], links: [], attempts: [], bans: [], months: [], looks: [], packs: [],
