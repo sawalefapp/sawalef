@@ -140,3 +140,14 @@ body:not(.in-chat) #root{display:none}
   }
   #panel.z2gq.open { transform: none; }
 }
+
+/* الرد المرتبط بالرسالة */
+.reply-bar { display: none; align-items: center; gap: 8px; padding: 7px 12px; background: #fff4ea; border-top: 1px solid #f0e2d2; font-size: 13px; }
+.reply-bar.on { display: flex; }
+.reply-ic { color: #c98a3c; display: flex; }
+.reply-txt { flex: 1; min-width: 0; display: flex; gap: 6px; align-items: baseline; overflow: hidden; }
+.reply-txt b { color: #8a5a1c; white-space: nowrap; }
+.reply-txt span { color: #7a6a58; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reply-x { border: 0; background: transparent; font-size: 20px; line-height: 1; color: #a08a70; cursor: pointer; padding: 0 4px; }
+.mreply { display: block; max-width: 100%; margin: 3px 0 2px; padding: 4px 8px; border: 0; border-inline-start: 3px solid #d9a45b; border-radius: 6px; background: #fdf3e6; color: #6f5b45; font: inherit; font-size: 12.5px; text-align: start; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mreply b { color: #8a5a1c; }
