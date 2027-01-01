@@ -234,14 +234,14 @@ function attach(io, ctx) {
     });
 
     const off = (code) => (_p, cb) => fail(cb, code);
-    socket.on('voice:token', ({ roomId } = {}, cb) => reply(cb, { url: 'native', token: String(roomId || 0), ice: rtcIceServers() }));
+    socket.on('voice:token', ({ roomId } = {}, cb) => reply(cb, { url: 'native:voice', token: String(roomId || 0), ice: rtcIceServers() }));
     socket.on('voice:talk', off('voice_unavailable'));
     socket.on('voice:stop', off('voice_unavailable'));
     socket.on('voice:seat', off('voice_unavailable'));
-    socket.on('call:token', ({ peerId } = {}, cb) => reply(cb, { url: 'native', token: String(peerId || 0), ice: rtcIceServers() }));
+    socket.on('call:token', ({ peerId } = {}, cb) => reply(cb, { url: 'native:call', token: String(peerId || 0), ice: rtcIceServers() }));
     socket.on('call:start', off('call_offline'));
-    socket.on('cast:start', ({ roomId, video } = {}, cb) => reply(cb, { url: 'native', token: String(roomId || 0), video: !!video, ice: rtcIceServers() }));
-    socket.on('cast:watch', off('cast_unavailable'));
+    socket.on('cast:start', ({ roomId, video } = {}, cb) => reply(cb, { url: 'native:cast', token: String(roomId || 0), video: !!video, ice: rtcIceServers() }));
+    socket.on('cast:watch', ({ roomId, userId } = {}, cb) => reply(cb, { url: 'native:cast', token: String(roomId || 0), userId: Number(userId || 0), ice: rtcIceServers() }));
     socket.on('wall:post', off('no_permission'));
     socket.on('status:add', off('stories_off'));
     socket.on('gift:send', ({ targetId, giftId, qty } = {}, cb) => {

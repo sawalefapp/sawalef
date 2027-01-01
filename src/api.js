@@ -6,6 +6,13 @@ const { SITE, PAGES } = require('./config');
 
 const COOKIE = 'nx_sid';
 
+function rtcIceServersApi() {
+  const servers = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+  const turn = process.env.TURN_URL;
+  if (turn) servers.push({ urls: turn.split(','), username: process.env.TURN_USERNAME || '', credential: process.env.TURN_CREDENTIAL || '' });
+  return servers;
+}
+
 function parseCookies(req) {
   const out = {};
   const raw = req.headers.cookie || '';
@@ -232,6 +239,44 @@ async function handleApi(req, res, url, ctx) {
     });
   }
   if (p === '/api/wallet/send' || p === '/api/membership/upgrade' || p === '/api/contact') {
+    return send(res, 200, { ok: true });
+  }
+  // ---------- إشارة WebRTC (محركنا بدل LiveKit): طابور + polling ----------
+  if (p === '/api/rtc/poll') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    const scope = url.searchParams.get('scope') || 'voice';
+    const id = Number(url.searchParams.get('id') || 0);
+    const key = scope + ':' + id;
+    const members = ctx.rtcMembers || (ctx.rtcMembers = new Map()); // key -> Map(userId -> lastSeen)
+    const queues = ctx.rtcQueue || (ctx.rtcQueue = new Map());       // userId -> [msg]
+    if (!members.has(key)) members.set(key, new Map());
+    const group = members.get(key);
+    const fresh = !group.has(u.id);
+    group.set(u.id, Date.now());
+    const peersOf = (except) => [...group.keys()].filter((x) => x !== except).map((x) => ({ id: x, name: (store.userById(x) || {}).name || '' }));
+    if (fresh) {
+      for (const uid of group.keys()) {
+        if (uid === u.id) continue;
+        if (!queues.has(uid)) queues.set(uid, []);
+        queues.get(uid).push({ type: 'peers', peers: peersOf(uid) });
+      }
+    }
+    // شيل اللي بطل يسأل
+    for (const [uid, seen] of group) if (Date.now() - seen > 25000) group.delete(uid);
+    const msgs = (queues.get(u.id) || []).splice(0);
+    return send(res, 200, { me: u.id, ice: rtcIceServersApi(), peers: peersOf(u.id), msgs });
+  }
+  if (p === '/api/rtc/signal' && method === 'POST') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    const body = await readJson(req);
+    const to = Number(body.to || 0);
+    const queues = ctx.rtcQueue || (ctx.rtcQueue = new Map());
+    if (!queues.has(to)) queues.set(to, []);
+    const q = queues.get(to);
+    q.push({ type: String(body.type || 'ice'), from: u.id, data: body.data });
+    if (q.length > 200) q.splice(0, q.length - 200);
     return send(res, 200, { ok: true });
   }
   if (p === '/api/radio') return send(res, 200, { streams: [] });
