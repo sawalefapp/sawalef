@@ -98,9 +98,39 @@ const EMPTY_PART = {
 };
 
 async function handleAdmin(req, res, url, user, ctx) {
-  const part = url.pathname.replace(/^\/api\/admin\/?/, '') || 'dashboard';
+  let part = url.pathname.replace(/^\/api\/admin\/?/, '') || 'dashboard';
+  // مسارات على شكل members/<id> (تعديل عضو) و members/<id>/ip
+  const mId = /^members\/(\d+)$/.exec(part);
+  const mIp = /^members\/(\d+)\/ip$/.exec(part);
+  if (req.method === 'POST' && mId) part = 'members';
+  if (req.method === 'GET' && mId) {
+    const row = store.userById(Number(mId[1]));
+    if (!row) return send(res, 404, { error: 'user_not_found' });
+    return send(res, 200, {
+      member: { ...publicUser(row), until: row.banned_until, reason: row.ban_reason },
+      manage: true,
+      ranks: [
+        { rank: 0, key: 'guest', name: 'زائر' },
+        { rank: 1, key: 'user', name: 'عضو' },
+        { rank: 30, key: 'mod', name: 'مشرف' },
+        { rank: 70, key: 'admin', name: 'أدمن' },
+        { rank: 90, key: 'superadmin', name: 'سوبر' },
+        { rank: 100, key: 'owner', name: 'المالك' },
+      ],
+      perms: [],
+      tiers: [],
+      level: { level: 1, xp: 0 },
+      held: [],
+    });
+  }
+  if (req.method === 'GET' && mIp) {
+    const row = store.userById(Number(mIp[1]));
+    if (!row) return send(res, 404, { error: 'user_not_found' });
+    return send(res, 200, { target: publicUser(row), ips: [] });
+  }
   if (req.method === 'POST') {
     const body = await readBody(req);
+    if (mId && !body.id && !body.userId) body.id = Number(mId[1]);
     const action = String(body.action || '');
     const done = (extra) => send(res, 200, { ok: true, part, action, ...extra });
 
