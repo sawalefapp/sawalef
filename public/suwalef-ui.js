@@ -172,6 +172,28 @@
   setInterval(loadFrames, 20000);
 
 
+
+  // خريطة أكواد خلفيات الأسماء -> تنسيق الـbackground من ورقة ستايل الواجهة
+  let bgStyleMap = null;
+  function bgStyleFor(code) {
+    if (!bgStyleMap) {
+      bgStyleMap = new Map();
+      try {
+        for (const sheet of document.styleSheets) {
+          let rules = null;
+          try { rules = sheet.cssRules; } catch { continue; }
+          if (!rules) continue;
+          for (const r of rules) {
+            const sel = r.selectorText || '';
+            const m = /\.rowbg\.(bg_[a-z_]+)/.exec(sel);
+            if (m && r.style && r.style.background) bgStyleMap.set(m[1], r.style.background);
+          }
+        }
+      } catch { /* */ }
+    }
+    return bgStyleMap.get(code) || '';
+  }
+
   // ---------- معاينة ألوان خلفيات الأسماء داخل المتجر ----------
   // الواجهة بتعرض اسم الخلفية بس؛ هنا بنحط شريحة اللون نفسها من كلاس الكود
   // (الكلاسات bg_* موجودة في CSS بتاعهم).
@@ -197,15 +219,9 @@
         holder.classList.add('rowbg', code);
         holder.style.borderRadius = '8px';
         holder.style.padding = '6px 8px';
-        // انسخ اللون/التدرّج نفسه من الكلاس (قواعد CSS بتاعتهم مش دايمًا بتتطبق جوه الشيت)
-        const probe = document.createElement('span');
-        probe.className = code;
-        probe.style.cssText = 'position:absolute;visibility:hidden;width:1px;height:1px';
-        document.body.appendChild(probe);
-        const cs = getComputedStyle(probe);
-        if (cs.backgroundImage && cs.backgroundImage !== 'none') holder.style.backgroundImage = cs.backgroundImage;
-        else if (cs.backgroundColor) holder.style.background = cs.backgroundColor;
-        probe.remove();
+        // اقرأ التدرّج/الصورة من ورقة ستايلهم نفسها وطبّقها inline
+        const bgCss = bgStyleFor(code);
+        if (bgCss) holder.style.cssText += ';' + bgCss;
         card.dataset.swBg = '1';
         return;
       }
