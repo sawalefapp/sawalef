@@ -118,9 +118,9 @@ function attach(io, ctx) {
     socket.on('status:list', empty([]));
     const GIFTS = [
       { id: 1, title: 'قلب', image: '/media/emoticon/animated/chat12-beating-heart.gif', cost: 10, secs: 3, motion: 'float' },
-      { id: 2, title: 'نجمة', image: '/media/emoticon/animated/chat12-angel.gif', cost: 25, secs: 3, motion: 'float' },
-      { id: 3, title: 'وردة', image: '/media/emoticon/animated/chat12-all-good.gif', cost: 50, secs: 4, motion: 'burst' },
-      { id: 4, title: 'تاج', image: '/media/emoticon/animated/chat12-big-grin.gif', cost: 100, secs: 5, motion: 'burst' },
+      { id: 2, title: 'وردة', image: '/media/emoticon/animated/chat12-rose.gif', cost: 25, secs: 3, motion: 'float' },
+      { id: 3, title: 'بوسة', image: '/media/emoticon/animated/chat12-cheek-kiss.gif', cost: 50, secs: 4, motion: 'burst' },
+      { id: 4, title: 'احتفال', image: '/media/emoticon/animated/chat12-confetti.gif', cost: 100, secs: 5, motion: 'burst' },
     ].map((g) => ({ ...g, cat: 'all' }));
 
     socket.on('gift:list', empty({
