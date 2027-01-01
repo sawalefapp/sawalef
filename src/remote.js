@@ -25,7 +25,7 @@ function encArg(v) {
 }
 
 class Journal {
-  constructor({ url, token, log, required = true, batch = 200, intervalMs = 1000, kind = 'turso', accountId, databaseId }) {
+  constructor({ url, token, log, required = true, batch = 50, intervalMs = 1000, kind = 'turso', accountId, databaseId }) {
     this.kind = kind;
     this.accountId = accountId;
     this.databaseId = databaseId;
@@ -44,19 +44,29 @@ class Journal {
     this.timer.unref();
   }
 
+  // One HTTP call to D1. D1's REST API has a single query route; it takes either
+  // one statement ({sql, params}) or many ({batch: [{sql, params}]}). There is no
+  // /batch route — asking for one is what returned 404 "Route not found".
+  async d1Post(payload) {
+    const res = await fetch(this.url + '/query', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const text = await res.text();
+    let body = null;
+    try { body = JSON.parse(text); } catch { body = null; }
+    if (!res.ok || !body || body.success === false) {
+      const detail = body ? JSON.stringify(body.errors || body) : text;
+      throw new Error(`d1 /query http ${res.status} at ${this.url}: ${String(detail).slice(0, 300)}`);
+    }
+    return Array.isArray(body.result) ? body.result : [];
+  }
+
   // Runs a list of {sql, args} statements. Turso takes a pipeline, D1 takes a batch.
   async runBatch(statements) {
     if (this.kind === 'd1') {
-      const res = await fetch(this.url + '/batch', {
-        method: 'POST',
-        headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ batch: statements.map((st) => ({ sql: st.sql, params: st.args || [] })) }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || body.success === false) {
-        throw new Error(`d1 http ${res.status}: ${JSON.stringify(body.errors || body).slice(0, 200)}`);
-      }
-      return body.result || [];
+      return this.d1Post({ batch: statements.map((st) => ({ sql: st.sql, params: st.args || [] })) });
     }
     return this.exec(statements.map((st) => ({
       type: 'execute',
@@ -121,17 +131,17 @@ class Journal {
   async replay(db, log) {
     let rows = [];
     if (this.kind === 'd1') {
-      const res = await fetch(this.url + '/query', {
-        method: 'POST',
-        headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ sql: 'SELECT sql, args FROM _journal ORDER BY id ASC', params: [] }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || body.success === false) {
-        throw new Error(`d1 select failed ${res.status}: ${JSON.stringify(body.errors || body).slice(0, 200)}`);
+      // Page through the journal so a long history cannot hit a response cap.
+      const page = 500;
+      for (let offset = 0; ; offset += page) {
+        const result = await this.d1Post({
+          sql: 'SELECT sql, args FROM _journal ORDER BY id ASC LIMIT ? OFFSET ?',
+          params: [page, offset],
+        });
+        const got = ((result[0] || {}).results) || [];
+        for (const r of got) rows.push([r.sql, r.args]);
+        if (got.length < page) break;
       }
-      const first = (body.result || [])[0] || {};
-      rows = (first.results || []).map((r) => [r.sql, r.args]);
     } else {
       const res = await this.exec([{ type: 'execute', stmt: { sql: 'SELECT sql, args FROM _journal ORDER BY id ASC' } }]);
       const result = res[0] || {};
@@ -165,9 +175,9 @@ class Journal {
 
 function fromEnv(log) {
   const required = process.env.DURABLE_REQUIRED !== '0' && process.env.TURSO_REQUIRED !== '0';
-  const cfToken = process.env.CF_API_TOKEN || '';
-  const accountId = process.env.CF_ACCOUNT_ID || '';
-  const databaseId = process.env.CF_D1_DATABASE_ID || '';
+  const cfToken = String(process.env.CF_API_TOKEN || '').trim();
+  const accountId = String(process.env.CF_ACCOUNT_ID || '').trim();
+  const databaseId = String(process.env.CF_D1_DATABASE_ID || '').trim();
   if (cfToken && accountId && databaseId) {
     return new Journal({ kind: 'd1', token: cfToken, accountId, databaseId, log, required });
   }
