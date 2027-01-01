@@ -6,3 +6,4 @@ netlog.js
 probe*.js
 t1.js
 build-info.json
+.deploy-hook
