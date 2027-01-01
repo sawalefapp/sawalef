@@ -171,6 +171,41 @@
   window.addEventListener('load', () => { loadFrames(); setTimeout(loadFrames, 2500); });
   setInterval(loadFrames, 20000);
 
+
+  // ---------- معاينة ألوان خلفيات الأسماء داخل المتجر ----------
+  // الواجهة بتعرض اسم الخلفية بس؛ هنا بنحط شريحة اللون نفسها من كلاس الكود
+  // (الكلاسات bg_* موجودة في CSS بتاعهم).
+  let bgMap = null;
+  async function loadBgMap() {
+    try {
+      const j = await fetch('/api/shop', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null));
+      bgMap = new Map();
+      ((j && j.items) || []).forEach((it) => { if (it.kind === 'bg') bgMap.set(String(it.name || '').trim(), it.code); });
+    } catch { /* */ }
+  }
+  function paintBgSwatches() {
+    if (!bgMap || !bgMap.size) return;
+    document.querySelectorAll('.overlay .z44q, .overlay .zfsq').forEach((card) => {
+      if (card.dataset.swBg) return;
+      const txt = (card.textContent || '').trim();
+      let code = '';
+      for (const [name, c] of bgMap) { if (txt.indexOf(name) > -1) { code = c; break; } }
+      if (!code) return;
+      if (card.querySelector('[class*="bg_"]')) { card.dataset.swBg = '1'; return; }
+      const chip = document.createElement('span');
+      chip.className = code;
+      chip.style.cssText = 'display:block;height:26px;border-radius:8px;margin:2px 0 4px';
+      card.insertBefore(chip, card.firstChild);
+      card.dataset.swBg = '1';
+    });
+  }
+  setInterval(() => { if (bgMap) paintBgSwatches(); }, 1200);
+  document.addEventListener('click', (e) => {
+    const card = e.target && e.target.closest ? e.target.closest('.shx-card') : null;
+    if (card) { if (!bgMap) loadBgMap().then(() => setTimeout(paintBgSwatches, 300)); setTimeout(paintBgSwatches, 700); setTimeout(paintBgSwatches, 1600); }
+  }, true);
+  window.addEventListener('load', () => { loadBgMap().then(() => setTimeout(paintBgSwatches, 800)); });
+
   function sweep(root) {
     const doc = root || document;
     doc.querySelectorAll('.msg').forEach(fixRow);
