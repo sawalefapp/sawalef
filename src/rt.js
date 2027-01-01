@@ -1,0 +1,153 @@
+'use strict';
+/* البث اللحظي — socket.io بنفس أسماء الأحداث اللي الواجهة بتستخدمها.
+   كل حدث طلب بيرجّع {ok:true,data} أو {ok:false,error}. */
+const { store, publicUser } = require('./store');
+const { SITE } = require('./config');
+
+function attach(io, ctx) {
+  const presence = new Map(); // roomId -> Map(socketId -> userId)
+  const byUser = new Map();   // userId -> Set(socket)
+
+  function roomUsers(roomId) {
+    const ids = new Set();
+    for (const uid of (presence.get(roomId) || new Map()).values()) ids.add(uid);
+    return [...ids].map((id) => publicUser(store.userById(id))).filter(Boolean);
+  }
+  function broadcastRoomUsers(roomId) {
+    io.to('room:' + roomId).emit('room:users', { roomId, users: roomUsers(roomId) });
+    io.emit('room:counts', ctx.roomCounts());
+    io.emit('counts', ctx.countsFor());
+  }
+  ctx.presence = { roomUsers, broadcastRoomUsers };
+
+  io.on('connection', (socket) => {
+    const auth = socket.handshake.auth || {};
+    let user = store.sessionByDevice(auth.dt);
+    if (!user) {
+      const cookie = socket.handshake.headers.cookie || '';
+      const m = /(?:^|;\s*)nx_sid=([^;]+)/.exec(cookie);
+      if (m) user = store.sessionUser(decodeURIComponent(m[1]));
+    }
+    if (!user) return socket.disconnect(true);
+
+    socket.data.userId = user.id;
+    store.touch(user.id);
+    if (!byUser.has(user.id)) byUser.set(user.id, new Set());
+    byUser.get(user.id).add(socket);
+    socket.data.rooms = new Set();
+
+    const reply = (cb, data) => (typeof cb === 'function' ? cb({ ok: true, data }) : undefined);
+    const fail = (cb, error) => (typeof cb === 'function' ? cb({ ok: false, error }) : undefined);
+    const me = () => store.userById(socket.data.userId);
+
+    // ---------- الغرف ----------
+    socket.on('room:join', ({ roomId, resume } = {}, cb) => {
+      const room = store.roomById(Number(roomId));
+      if (!room) return fail(cb, 'room_not_found');
+      const u = me();
+      if (room.mic_rank > u.rank) return fail(cb, 'room_access');
+      if (socket.data.rooms.size >= (SITE.maxRooms || 3) && !socket.data.rooms.has(room.id)) return fail(cb, 'rooms_max');
+      socket.data.rooms.add(room.id);
+      socket.join('room:' + room.id);
+      if (!presence.has(room.id)) presence.set(room.id, new Map());
+      presence.get(room.id).set(socket.id, u.id);
+      const messages = store.history(room.id, 0, 40);
+      reply(cb, { messages, users: roomUsers(room.id), room: ctx.roomWithOnline(room.id), resume: !!resume });
+      broadcastRoomUsers(room.id);
+    });
+
+    socket.on('room:active', ({ roomId } = {}) => {
+      const id = Number(roomId);
+      if (!socket.data.rooms.has(id)) return;
+      socket.data.active = id;
+    });
+
+    socket.on('room:leave', ({ roomId } = {}) => {
+      const id = Number(roomId);
+      socket.leave('room:' + id);
+      socket.data.rooms.delete(id);
+      const p = presence.get(id);
+      if (p) { p.delete(socket.id); if (!p.size) presence.delete(id); }
+      broadcastRoomUsers(id);
+    });
+
+    // ---------- الرسائل ----------
+    socket.on('msg:send', ({ roomId, text, replyTo, upload } = {}, cb) => {
+      const u = me();
+      const room = store.roomById(Number(roomId));
+      if (!room) return fail(cb, 'room_not_found');
+      if (!socket.data.rooms.has(room.id)) return fail(cb, 'not_in_room');
+      const body = String(text || '').slice(0, SITE.messageMax);
+      if (!body && !upload) return fail(cb, 'empty');
+      if (body) {
+        const last = store.history(room.id, 0, 1)[0];
+        if (last && last.user && last.user.id === u.id && last.text === body && Date.now() - last.ts < 1500) return fail(cb, 'msg_same');
+      }
+      const msg = store.addMessage({ roomId: room.id, userId: u.id, text: body, replyId: replyTo ? Number(replyTo) : null });
+      io.to('room:' + room.id).emit('msg:new', msg);
+      reply(cb, msg);
+    });
+
+    socket.on('msg:history', ({ roomId, before } = {}, cb) => {
+      const list = store.history(Number(roomId), Number(before) || 0, 40);
+      reply(cb, list);
+    });
+
+    socket.on('msg:remove', ({ id } = {}, cb) => {
+      const r = store.removeMessage(Number(id), me());
+      if (!r.ok) return fail(cb, r.error);
+      io.emit('msg:delete', { id: Number(id), roomId: r.message.room_id });
+      reply(cb, { ok: true });
+    });
+
+    socket.on('typing', ({ roomId } = {}) => {
+      const u = me();
+      socket.to('room:' + Number(roomId)).emit('typing', { roomId: Number(roomId), user: publicUser(u) });
+    });
+
+    // ---------- الإشعارات ----------
+    socket.on('notif:list', (_p, cb) => reply(cb, store.notifications(me().id)));
+
+    // ---------- أسطح لسه — بترجّع فراغ بشكل صحيح بدل ما الصفحة تتكسر ----------
+    const empty = (data) => (_p, cb) => reply(cb, data);
+    socket.on('pm:list', empty([]));
+    socket.on('pm:open', empty({ messages: [], peer: null, min: 0 }));
+    socket.on('wall:list', empty({ posts: [] }));
+    socket.on('wall:comments', empty([]));
+    socket.on('status:list', empty([]));
+    socket.on('gift:list', empty({ gifts: [], categories: [] }));
+    socket.on('rank:sheet', empty({ ranks: [], tiers: [] }));
+    socket.on('style:get', empty({}));
+    socket.on('mod:state', empty({}));
+    socket.on('announce:list', empty([]));
+    socket.on('announce:pending', empty([]));
+    socket.on('member:find', empty([]));
+
+    const off = (code) => (_p, cb) => fail(cb, code);
+    socket.on('voice:token', off('voice_unavailable'));
+    socket.on('voice:talk', off('voice_unavailable'));
+    socket.on('voice:stop', off('voice_unavailable'));
+    socket.on('voice:seat', off('voice_unavailable'));
+    socket.on('call:token', off('voice_unavailable'));
+    socket.on('call:start', off('call_offline'));
+    socket.on('cast:start', off('cast_unavailable'));
+    socket.on('cast:watch', off('cast_unavailable'));
+    socket.on('wall:post', off('no_permission'));
+    socket.on('status:add', off('stories_off'));
+    socket.on('gift:send', off('gift_off'));
+
+    socket.on('disconnect', () => {
+      for (const id of socket.data.rooms) {
+        const p = presence.get(id);
+        if (p) { p.delete(socket.id); if (!p.size) presence.delete(id); }
+        broadcastRoomUsers(id);
+      }
+      const set = byUser.get(socket.data.userId);
+      if (set) { set.delete(socket); if (!set.size) byUser.delete(socket.data.userId); }
+    });
+  });
+
+  return { presence, byUser };
+}
+
+module.exports = { attach };

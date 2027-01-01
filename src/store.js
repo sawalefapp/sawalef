@@ -1,0 +1,274 @@
+'use strict';
+const path = require('node:path');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+const { DatabaseSync } = require('node:sqlite');
+const { ROOMS } = require('./config');
+
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
+fs.mkdirSync(DATA_DIR, { recursive: true });
+
+const SCHEMA = `
+PRAGMA journal_mode = WAL;
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS users (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  name          TEXT NOT NULL,
+  name_lower    TEXT NOT NULL,
+  password_hash TEXT,
+  gender        INTEGER NOT NULL DEFAULT 1,
+  rank          INTEGER NOT NULL DEFAULT 0,
+  rank_key      TEXT NOT NULL DEFAULT 'user',
+  avatar        TEXT NOT NULL DEFAULT '',
+  is_guest      INTEGER NOT NULL DEFAULT 1,
+  gold          INTEGER NOT NULL DEFAULT 0,
+  ruby          INTEGER NOT NULL DEFAULT 0,
+  tier          TEXT,
+  verified      INTEGER NOT NULL DEFAULT 0,
+  hidden        INTEGER NOT NULL DEFAULT 0,
+  title         TEXT NOT NULL DEFAULT '',
+  title_color   TEXT NOT NULL DEFAULT '',
+  created_at    INTEGER NOT NULL,
+  last_seen     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_users_name ON users (name_lower);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token      TEXT PRIMARY KEY,
+  user_id    INTEGER NOT NULL,
+  device     TEXT,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_device ON sessions (device);
+
+CREATE TABLE IF NOT EXISTS rooms (
+  id          INTEGER PRIMARY KEY,
+  name        TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  topic       TEXT NOT NULL DEFAULT '',
+  icon        TEXT NOT NULL DEFAULT '',
+  kind        TEXT NOT NULL DEFAULT 'default',
+  mics        INTEGER NOT NULL DEFAULT 0,
+  mic_on      INTEGER NOT NULL DEFAULT 0,
+  mic_seats   INTEGER NOT NULL DEFAULT 0,
+  mic_rank    INTEGER NOT NULL DEFAULT 0,
+  mic_style   TEXT NOT NULL DEFAULT 'strip',
+  songs       INTEGER NOT NULL DEFAULT 0,
+  cast        TEXT NOT NULL DEFAULT 'both',
+  cast_start  INTEGER NOT NULL DEFAULT 0,
+  cast_watch  INTEGER NOT NULL DEFAULT 0,
+  max_users   INTEGER NOT NULL DEFAULT 0,
+  pinned      INTEGER NOT NULL DEFAULT 0,
+  access      INTEGER NOT NULL DEFAULT 0,
+  locked      INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id  INTEGER NOT NULL,
+  user_id  INTEGER NOT NULL,
+  kind     TEXT NOT NULL DEFAULT 'message',
+  text     TEXT NOT NULL DEFAULT '',
+  media    TEXT NOT NULL DEFAULT '',
+  reply_id INTEGER,
+  ts       INTEGER NOT NULL,
+  deleted  INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_messages_room ON messages (room_id, id);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id      INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  kind    TEXT NOT NULL DEFAULT 'system',
+  text    TEXT NOT NULL DEFAULT '',
+  ts      INTEGER NOT NULL,
+  seen    INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_notifs_user ON notifications (user_id, id);
+`;
+
+const now = () => Date.now();
+const db = new DatabaseSync(path.join(DATA_DIR, 'sawalef.db'));
+db.exec(SCHEMA);
+
+// بذور الغرف مرة واحدة
+const roomCount = db.prepare('SELECT COUNT(*) AS n FROM rooms').get().n;
+if (!roomCount) {
+  const ins = db.prepare(`INSERT INTO rooms (id,name,description,topic,icon,kind,mics,mic_on,mic_seats,mic_rank,mic_style,songs,cast,cast_start,cast_watch,max_users,pinned,access,locked)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  for (const r of ROOMS) {
+    ins.run(r.id, r.name, r.description, r.topic, r.icon, r.kind, r.mics ? 1 : 0, r.micOn ? 1 : 0, r.micSeats,
+      r.micRank, r.micStyle, r.songs ? 1 : 0, r.cast, r.castStart, r.castWatch, r.maxUsers, r.pinned ? 1 : 0, 0, 0);
+  }
+}
+
+const hash = (pw) => crypto.createHash('sha256').update(String(pw) + '|sawalef').digest('hex');
+const token = () => crypto.randomBytes(24).toString('base64url');
+
+const RANK_KEYS = { 0: 'guest', 1: 'user', 30: 'mod', 70: 'admin', 90: 'superadmin', 100: 'owner' };
+
+function rankKeyFor(rank, isGuest) {
+  if (isGuest) return 'guest';
+  if (rank >= 100) return 'owner';
+  if (rank >= 90) return 'superadmin';
+  if (rank >= 70) return 'admin';
+  if (rank >= 30) return 'mod';
+  return 'user';
+}
+
+function publicUser(row) {
+  if (!row) return null;
+  const isGuest = !!row.is_guest;
+  return {
+    id: row.id,
+    name: row.name,
+    gender: row.gender,
+    rank: row.rank,
+    rankKey: row.rank_key,
+    avatar: row.avatar,
+    isGuest,
+    gold: row.gold,
+    ruby: row.ruby,
+    tier: row.tier || null,
+    verified: !!row.verified,
+    hidden: !!row.hidden,
+    title: row.title || '',
+    titleColor: row.title_color || '',
+    joinedAt: row.created_at,
+    frame: null,
+    bg: null,
+    bubble: null,
+    pbg: null,
+    fx: null,
+    badge: null,
+    entrance: null,
+    confetti: null,
+    can: isGuest ? {} : { useWallet: true, sendGold: false, clear: row.rank >= 100 },
+  };
+}
+
+const store = {
+  now,
+
+  createUser({ name, password, gender = 1, isGuest = true, rank }) {
+    const ts = now();
+    const r = rank === undefined ? (isGuest ? 0 : 1) : rank;
+    const info = db.prepare(`INSERT INTO users (name,name_lower,password_hash,gender,rank,rank_key,is_guest,created_at,last_seen)
+      VALUES (?,?,?,?,?,?,?,?,?)`)
+      .run(name, name.toLowerCase(), password ? hash(password) : null, gender, r,
+        rankKeyFor(r, isGuest), isGuest ? 1 : 0, ts, ts);
+    return db.prepare('SELECT * FROM users WHERE id = ?').get(Number(info.lastInsertRowid));
+  },
+
+  userByName(name) {
+    return db.prepare('SELECT * FROM users WHERE name_lower = ?').get(String(name || '').toLowerCase());
+  },
+  userById(id) {
+    return db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  },
+  checkPassword(row, pw) {
+    return !!row && !!row.password_hash && row.password_hash === hash(pw);
+  },
+  touch(id) {
+    db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), id);
+  },
+
+  createSession(userId, device) {
+    const t = token();
+    const ts = now();
+    db.prepare('INSERT INTO sessions (token,user_id,device,created_at,expires_at) VALUES (?,?,?,?,?)')
+      .run(t, userId, device || null, ts, ts + 30 * 24 * 3600 * 1000);
+    return t;
+  },
+  sessionUser(t) {
+    if (!t) return null;
+    const s = db.prepare('SELECT * FROM sessions WHERE token = ?').get(t);
+    if (!s || s.expires_at < now()) return null;
+    return this.userById(s.user_id);
+  },
+  sessionByDevice(dt) {
+    if (!dt) return null;
+    const s = db.prepare('SELECT * FROM sessions WHERE device = ? ORDER BY created_at DESC LIMIT 1').get(dt);
+    if (!s || s.expires_at < now()) return null;
+    return this.userById(s.user_id);
+  },
+  bindDevice(t, dt) {
+    if (!t || !dt) return;
+    db.prepare('UPDATE sessions SET device = ? WHERE token = ?').run(dt, t);
+  },
+  deleteSession(t) {
+    db.prepare('DELETE FROM sessions WHERE token = ?').run(t);
+  },
+
+  rooms() {
+    return db.prepare('SELECT * FROM rooms ORDER BY pinned DESC, id ASC').all().map((r) => ({
+      id: r.id, name: r.name, description: r.description, topic: r.topic, icon: r.icon,
+      maxUsers: r.max_users, online: 0, locked: !!r.locked, access: r.access, pinned: !!r.pinned,
+      kind: r.kind, mics: !!r.mics, micOn: !!r.mic_on, micSeats: r.mic_seats, micRank: r.mic_rank,
+      micStyle: r.mic_style, micClosed: [], songs: !!r.songs, cast: r.cast,
+      castStart: r.cast_start, castWatch: r.cast_watch,
+    }));
+  },
+  roomById(id) {
+    return db.prepare('SELECT * FROM rooms WHERE id = ?').get(id);
+  },
+
+  addMessage({ roomId, userId, text = '', kind = 'message', replyId = null, media = '' }) {
+    const ts = now();
+    const info = db.prepare('INSERT INTO messages (room_id,user_id,kind,text,media,reply_id,ts) VALUES (?,?,?,?,?,?,?)')
+      .run(roomId, userId, kind, text, media, replyId, ts);
+    return this.message(Number(info.lastInsertRowid));
+  },
+  message(id) {
+    const m = db.prepare('SELECT * FROM messages WHERE id = ?').get(id);
+    if (!m) return null;
+    const u = this.userById(m.user_id);
+    let reply = null;
+    if (m.reply_id) {
+      const r = db.prepare('SELECT * FROM messages WHERE id = ?').get(m.reply_id);
+      const ru = r ? this.userById(r.user_id) : null;
+      if (r) reply = { id: r.id, name: ru ? ru.name : '', text: r.text };
+    }
+    return {
+      id: m.id, roomId: m.room_id, kind: m.kind, text: m.text, ts: m.ts,
+      media: m.media || '', reply, user: publicUser(u),
+    };
+  },
+  history(roomId, before, limit = 40) {
+    const rows = before
+      ? db.prepare('SELECT id FROM messages WHERE room_id = ? AND id < ? ORDER BY id DESC LIMIT ?').all(roomId, before, limit)
+      : db.prepare('SELECT id FROM messages WHERE room_id = ? ORDER BY id DESC LIMIT ?').all(roomId, limit);
+    return rows.reverse().map((r) => this.message(r.id)).filter(Boolean);
+  },
+  removeMessage(id, byUser) {
+    const m = db.prepare('SELECT * FROM messages WHERE id = ?').get(id);
+    if (!m) return { ok: false, error: 'not_found' };
+    const mine = m.user_id === byUser.id;
+    if (!mine && byUser.rank < 100) return { ok: false, error: 'no_permission' };
+    db.prepare('UPDATE messages SET deleted = 1, text = ? WHERE id = ?').run('', id);
+    return { ok: true, message: m };
+  },
+
+  notify(userId, kind, text) {
+    const info = db.prepare('INSERT INTO notifications (user_id,kind,text,ts) VALUES (?,?,?,?)')
+      .run(userId, kind, text, now());
+    return { id: Number(info.lastInsertRowid), kind, text, ts: now(), seen: false };
+  },
+  notifications(userId) {
+    return db.prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 50').all(userId)
+      .map((n) => ({ id: n.id, kind: n.kind, text: n.text, ts: n.ts, seen: !!n.seen }));
+  },
+
+  counts() {
+    return {
+      users: db.prepare('SELECT COUNT(*) AS n FROM users WHERE is_guest = 0').get().n,
+      guests: db.prepare('SELECT COUNT(*) AS n FROM users WHERE is_guest = 1').get().n,
+      messages: db.prepare('SELECT COUNT(*) AS n FROM messages').get().n,
+      rooms: db.prepare('SELECT COUNT(*) AS n FROM rooms').get().n,
+    };
+  },
+};
+
+module.exports = { store, publicUser, rankKeyFor, hash };

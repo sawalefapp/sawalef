@@ -1,0 +1,135 @@
+'use strict';
+/* سوالف — سيرفر التطبيق: ملفات الواجهة زي ما هي + REST + socket.io. */
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { Server } = require('socket.io');
+const { handleApi, currentUser, send } = require('./src/api');
+const { store, publicUser } = require('./src/store');
+const { attach } = require('./src/rt');
+const { SITE } = require('./src/config');
+
+const PORT = Number(process.env.PORT || 3000);
+const PUBLIC_DIR = path.join(__dirname, 'public');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.gif': 'image/gif', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
+  '.woff2': 'font/woff2', '.woff': 'font/woff', '.mp3': 'audio/mpeg', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8',
+};
+
+const online = new Map(); // userId -> Set(socket)
+
+const ctx = {
+  roomsWithOnline() {
+    return store.rooms().map((r) => ({ ...r, online: (ctx.presence && ctx.presence.roomUsers(r.id).length) || 0 }));
+  },
+  roomWithOnline(id) {
+    return this.roomsWithOnline().find((r) => r.id === Number(id)) || null;
+  },
+  roomCounts() {
+    const out = {};
+    for (const r of store.rooms()) out[r.id] = (ctx.presence && ctx.presence.roomUsers(r.id).length) || 0;
+    return out;
+  },
+  countsFor() {
+    return { notifs: 0, pm: 0, wall: 0, status: 0 };
+  },
+  onlineSample() {
+    const rooms = this.roomsWithOnline();
+    const sample = [];
+    for (const r of rooms) {
+      for (const u of (ctx.presence ? ctx.presence.roomUsers(r.id) : [])) if (sample.length < 8) sample.push({ name: u.name, avatar: u.avatar });
+    }
+    return sample;
+  },
+  isNameOnline(name) {
+    const lower = String(name).toLowerCase();
+    for (const r of store.rooms()) {
+      for (const u of (ctx.presence ? ctx.presence.roomUsers(r.id) : [])) if (u.name.toLowerCase() === lower) return true;
+    }
+    return false;
+  },
+  emoticons() {
+    const dir = path.join(PUBLIC_DIR, 'media', 'emoticon');
+    const files = [];
+    const walk = (d, prefix) => {
+      let entries = [];
+      try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+      for (const e of entries) {
+        if (e.isDirectory()) walk(path.join(d, e.name), prefix + e.name + '/');
+        else if (/\.(gif|png|webp)$/i.test(e.name)) files.push(prefix + e.name);
+      }
+    };
+    walk(dir, '');
+    return { base: '/media/emoticon/', files };
+  },
+  admin(req, res, url, user) {
+    // المرحلة الجاية: أقسام لوحة التحكم كاملة. دلوقتي بيرد بأشكال فاضية صحيحة.
+    return send(res, 200, { data: {}, user: publicUser(user), path: url.pathname });
+  },
+  upload(req, res) {
+    return send(res, 415, { error: 'bad_file' });
+  },
+};
+
+function safeJoin(root, urlPath) {
+  const clean = decodeURIComponent(urlPath.split('?')[0]);
+  const full = path.join(root, path.normalize(clean).replace(/^(\.\.[/\\])+/, ''));
+  return full.startsWith(root) ? full : null;
+}
+
+function serveStatic(req, res, url) {
+  let file = safeJoin(PUBLIC_DIR, url.pathname);
+  if (file && fs.existsSync(file) && fs.statSync(file).isFile()) {
+    const ext = path.extname(file).toLowerCase();
+    const stat = fs.statSync(file);
+    const immutable = url.pathname.startsWith('/assets/');
+    res.writeHead(200, {
+      'content-type': MIME[ext] || 'application/octet-stream',
+      'content-length': stat.size,
+      'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+      'x-content-type-options': 'nosniff',
+    });
+    fs.createReadStream(file).pipe(res);
+    return true;
+  }
+  // SPA fallback: كل المسارات بترجّع index.html
+  const index = path.join(PUBLIC_DIR, 'index.html');
+  if (fs.existsSync(index)) {
+    const buf = fs.readFileSync(index);
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-length': buf.length });
+    res.end(buf);
+    return true;
+  }
+  return false;
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
+  try {
+    if (url.pathname === '/api/health') {
+      return send(res, 200, { ok: true, ...store.counts(), uptime: Math.round(process.uptime()) });
+    }
+    if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url, ctx);
+    if (serveStatic(req, res, url)) return;
+    send(res, 404, { error: 'not_found' });
+  } catch (err) {
+    console.error('request failed', url.pathname, err && err.message);
+    if (!res.headersSent) send(res, 500, { error: 'server_error' });
+    else res.end();
+  }
+});
+
+const io = new Server(server, {
+  path: '/socket.io',
+  cors: { origin: true, credentials: true },
+  maxHttpBufferSize: 1e7,
+});
+
+attach(io, ctx);
+
+server.listen(PORT, () => {
+  console.log(`sawalef v2 listening on ${PORT} · site="${SITE.title}" · ${JSON.stringify(store.counts())}`);
+});

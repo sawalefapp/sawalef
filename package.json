@@ -1,0 +1,12 @@
+{
+  "name": "sawalef-v2",
+  "version": "2.0.0",
+  "private": true,
+  "description": "سوالف — نسخة جديدة على واجهة المرجع بالكامل (الإصدارين + لوحة التحكم) مع سيرفرنا.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=22.5.0" },
+  "dependencies": { "socket.io": "^4.8.1" },
+  "devDependencies": { "puppeteer-core": "^23.0.0", "socket.io-client": "^4.8.1" },
+  "license": "UNLICENSED"
+}

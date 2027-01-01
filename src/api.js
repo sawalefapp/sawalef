@@ -1,0 +1,186 @@
+'use strict';
+/* واجهة REST — نفس مسارات وأشكال الواجهة. */
+const crypto = require('node:crypto');
+const { store, publicUser } = require('./store');
+const { SITE, PAGES } = require('./config');
+
+const COOKIE = 'nx_sid';
+
+function parseCookies(req) {
+  const out = {};
+  const raw = req.headers.cookie || '';
+  for (const part of raw.split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+function currentUser(req) {
+  const cookies = parseCookies(req);
+  let u = store.sessionUser(cookies[COOKIE]);
+  if (!u) u = store.sessionByDevice(req.headers['x-nx-dt']);
+  return u || null;
+}
+
+function send(res, status, obj, extraHeaders = {}) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    ...extraHeaders,
+  });
+  res.end(body);
+}
+
+function setCookie(token) {
+  return { 'set-cookie': `${COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 24 * 3600}` };
+}
+
+async function readJson(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > 1024 * 100) throw new Error('too_large');
+    chunks.push(c);
+  }
+  if (!chunks.length) return {};
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return {}; }
+}
+
+const NAME_RE = /^[\p{L}\p{N} _.\-]{2,18}$/u;
+
+function cleanName(v) {
+  return String(v || '').replace(/\s+/g, ' ').trim();
+}
+
+async function handleApi(req, res, url, ctx) {
+  const p = url.pathname;
+  const method = req.method;
+
+  // ---------- عام ----------
+  if (p === '/api/site') return send(res, 200, SITE);
+  if (p === '/api/gate') return send(res, 200, { company: true, members: ctx.onlineSample() });
+  if (p === '/api/fort/status') return send(res, 200, { blocked: false });
+  if (p === '/api/rooms') return send(res, 200, { rooms: ctx.roomsWithOnline() });
+  if (p === '/api/page/' + p.split('/api/page/')[1]) {
+    const key = p.split('/api/page/')[1];
+    return send(res, 200, PAGES[key] || { title: key, body: '' });
+  }
+  if (p === '/api/emoticons') return send(res, 200, ctx.emoticons());
+  if (p === '/api/ban/check') return send(res, 200, { banned: false });
+
+  // ---------- الجلسة ----------
+  if (p === '/api/me') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    return send(res, 200, { user: publicUser(u) });
+  }
+
+  if (p === '/api/auth/guest' && method === 'POST') {
+    if (!SITE.allowGuest) return send(res, 403, { error: 'guest_disabled' });
+    const body = await readJson(req);
+    const name = cleanName(body.name);
+    if (!NAME_RE.test(name)) return send(res, 400, { error: 'invalid_name' });
+    const existing = store.userByName(name);
+    if (existing && !existing.is_guest) return send(res, 409, { error: 'name_taken' });
+    const live = ctx.isNameOnline(name);
+    if (live) return send(res, 409, { error: 'name_taken_guest' });
+    const u = existing || store.createUser({ name, gender: Number(body.gender) === 2 ? 2 : 1, isGuest: true });
+    const t = store.createSession(u.id, req.headers['x-nx-dt']);
+    return send(res, 200, { user: publicUser(u) }, setCookie(t));
+  }
+
+  if (p === '/api/auth/register' && method === 'POST') {
+    if (!SITE.allowRegistration) return send(res, 403, { error: 'registration_disabled' });
+    const body = await readJson(req);
+    const name = cleanName(body.name);
+    const pw = String(body.password || '');
+    if (!NAME_RE.test(name)) return send(res, 400, { error: 'invalid_name' });
+    if (pw.length < 6 || pw.length > 24) return send(res, 400, { error: 'bad_password' });
+    if (store.userByName(name)) return send(res, 409, { error: 'name_taken' });
+    const u = store.createUser({ name, password: pw, gender: Number(body.gender) === 2 ? 2 : 1, isGuest: false });
+    const t = store.createSession(u.id, req.headers['x-nx-dt']);
+    return send(res, 200, { user: publicUser(u) }, setCookie(t));
+  }
+
+  if (p === '/api/auth/login' && method === 'POST') {
+    const body = await readJson(req);
+    const u = store.userByName(cleanName(body.username));
+    if (!u || u.is_guest || !store.checkPassword(u, String(body.password || ''))) {
+      return send(res, 401, { error: 'bad_credentials' });
+    }
+    const t = store.createSession(u.id, req.headers['x-nx-dt']);
+    return send(res, 200, { user: publicUser(u) }, setCookie(t));
+  }
+
+  if (p === '/api/auth/logout' && method === 'POST') {
+    const cookies = parseCookies(req);
+    if (cookies[COOKIE]) store.deleteSession(cookies[COOKIE]);
+    return send(res, 200, {}, { 'set-cookie': `${COOKIE}=; Path=/; Max-Age=0` });
+  }
+
+  // ---------- الملف والإعدادات (أشكال مبسطة في المرحلة الأولى) ----------
+  if (p === '/api/profile' || p.startsWith('/api/profile/')) {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    return send(res, 200, { user: publicUser(u), avatars: [], pictures: [] });
+  }
+  if (p === '/api/privacy') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    if (method === 'POST') return send(res, 200, { ok: true });
+    return send(res, 200, { settings: {} });
+  }
+  if (p === '/api/pm-mode') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    if (method === 'POST') return send(res, 200, { ok: true });
+    return send(res, 200, { mode: 'all' });
+  }
+  if (p === '/api/friends') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    if (method === 'POST') return send(res, 200, { ok: true });
+    return send(res, 200, { friends: [] });
+  }
+  if (p.startsWith('/api/friends/')) return send(res, 200, { friends: [], state: 'none' });
+  if (p === '/api/ignore') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    return send(res, 200, method === 'POST' ? { ok: true } : { list: [] });
+  }
+  if (p === '/api/verify') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    return send(res, 200, { state: u.verified ? 'verified' : 'none' });
+  }
+  if (p === '/api/shop' || p.startsWith('/api/shop/')) {
+    const u = currentUser(req);
+    if (method === 'POST') {
+      if (!u) return send(res, 401, { error: 'unauthorized' });
+      return send(res, 200, { ok: true });
+    }
+    return send(res, 200, { items: [], looks: [], packs: [], gifts: [] });
+  }
+  if (p === '/api/wallet/send' || p === '/api/membership/upgrade' || p === '/api/contact') {
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/api/radio') return send(res, 200, { stations: [] });
+  if (p === '/api/youtube/search') return send(res, 400, { error: 'youtube_off' });
+
+  // ---------- لوحة التحكم ----------
+  if (p.startsWith('/api/admin')) {
+    const u = currentUser(req);
+    if (!u || u.rank < 70) return send(res, 403, { error: 'no_permission' });
+    return ctx.admin(req, res, url, u);
+  }
+
+  // ---------- رفع ----------
+  if (p.startsWith('/api/upload/')) return ctx.upload(req, res, url);
+
+  return send(res, 404, { error: 'not_found' });
+}
+
+module.exports = { handleApi, currentUser, parseCookies, COOKIE, send, setCookie, crypto };
