@@ -67,6 +67,7 @@ function attach(io, ctx) {
       const messages = store.history(room.id, 0, 40);
       reply(cb, { messages, users: roomUsers(room.id), room: ctx.roomWithOnline(room.id), resume: !!resume });
       broadcastRoomUsers(room.id);
+      if (ctx.voiceSeats && ctx.voiceSeats.has(room.id)) socket.emit('voice:speakers', speakersPayload(room.id));
     });
 
     socket.on('room:active', ({ roomId } = {}) => {
@@ -235,9 +236,63 @@ function attach(io, ctx) {
 
     const off = (code) => (_p, cb) => fail(cb, code);
     socket.on('voice:token', ({ roomId } = {}, cb) => reply(cb, { url: 'native:voice', token: String(roomId || 0), ice: rtcIceServers() }));
-    socket.on('voice:talk', off('voice_unavailable'));
-    socket.on('voice:stop', off('voice_unavailable'));
-    socket.on('voice:seat', off('voice_unavailable'));
+    // ---------- المايك/المقاعد (الصوت نفسه على محرك WebRTC بتاعنا) ----------
+    const seatsByRoom = ctx.voiceSeats || (ctx.voiceSeats = new Map()); // roomId -> Map(seat -> {id, muted})
+    const speakersPayload = (roomId) => {
+      const m = seatsByRoom.get(roomId) || new Map();
+      const seats = {};
+      for (const [seat, rec] of m) {
+        const u = store.userById(rec.id);
+        if (u) seats[seat] = { ...publicUser(u), muted: !!rec.muted };
+      }
+      seats.song = null;
+      return { roomId, seats };
+    };
+    const broadcastSpeakers = (roomId) => io.to('room:' + roomId).emit('voice:speakers', speakersPayload(roomId));
+    const seatOf = (roomId, userId) => {
+      const m = seatsByRoom.get(roomId);
+      if (!m) return -1;
+      for (const [seat, rec] of m) if (rec.id === userId) return Number(seat);
+      return -1;
+    };
+    socket.on('voice:talk', ({ roomId } = {}, cb) => {
+      const u = me();
+      const id = Number(roomId) || 0;
+      if (!seatsByRoom.has(id)) seatsByRoom.set(id, new Map());
+      const m = seatsByRoom.get(id);
+      if (seatOf(id, u.id) < 0) {
+        let seat = 0;
+        while (m.has(seat)) seat++;
+        m.set(seat, { id: u.id, muted: false });
+      }
+      broadcastSpeakers(id);
+      reply(cb, { ok: true, seat: seatOf(id, u.id), speakers: speakersPayload(id) });
+    });
+    socket.on('voice:stop', ({ roomId } = {}, cb) => {
+      const u = me();
+      const id = Number(roomId) || 0;
+      const m = seatsByRoom.get(id);
+      if (m) for (const [seat, rec] of m) if (rec.id === u.id) m.delete(seat);
+      broadcastSpeakers(id);
+      reply(cb, { ok: true, speakers: speakersPayload(id) });
+    });
+    socket.on('voice:mute', ({ roomId, muted } = {}, cb) => {
+      const u = me();
+      const id = Number(roomId) || 0;
+      const seat = seatOf(id, u.id);
+      if (seat >= 0) seatsByRoom.get(id).get(seat).muted = !!muted;
+      broadcastSpeakers(id);
+      reply(cb, { ok: true });
+    });
+    socket.on('voice:seat', ({ roomId, seat, userId, closed } = {}, cb) => {
+      const id = Number(roomId) || 0;
+      if (!seatsByRoom.has(id)) seatsByRoom.set(id, new Map());
+      const m = seatsByRoom.get(id);
+      if (closed) m.delete(Number(seat));
+      else if (userId) m.set(Number(seat), { id: Number(userId), muted: false });
+      broadcastSpeakers(id);
+      reply(cb, { ok: true, speakers: speakersPayload(id) });
+    });
     socket.on('call:token', ({ peerId } = {}, cb) => reply(cb, { url: 'native:call', token: String(peerId || 0), ice: rtcIceServers() }));
     socket.on('call:start', off('call_offline'));
     socket.on('cast:start', ({ roomId, video } = {}, cb) => reply(cb, { url: 'native:cast', token: String(roomId || 0), video: !!video, ice: rtcIceServers() }));

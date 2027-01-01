@@ -1,0 +1,21 @@
+const {io}=require('socket.io-client');
+const B='https://sawalef-v2.onrender.com';
+const cookieA='nx_sid=_FkP1dBKHN6Ta-mT7MI02XaDXB5k19Ki';
+const emit=(s,ev,p,ms=25000)=>new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('timeout '+ev)),ms);s.emit(ev,p,a=>{clearTimeout(t);res(a);});});
+(async()=>{
+ const s=io(B,{transports:['polling'],extraHeaders:{Cookie:cookieA},reconnection:false});
+ await new Promise((res,rej)=>{s.on('connect',res);s.on('connect_error',e=>rej(new Error(e.message)));setTimeout(()=>rej(new Error('ct')),30000);});
+ const me=await fetch(B+'/api/me',{headers:{Cookie:cookieA}}).then(r=>r.json());
+ const hist=await emit(s,'msg:history',{roomId:1});
+ const arr=Array.isArray(hist)?hist:(hist&&hist.messages)||[];
+ const mine=arr.filter(m=>/قبل الريستارت/.test(m.text||'')).slice(-2);
+ const convs=await emit(s,'pm:list',{});
+ const pmOpen=await emit(s,'pm:open',{peerId:39});
+ const admin=await fetch(B+'/api/profile/1').then(r=>r.json()).catch(()=>null);
+ console.log('ME after restart:',me&&me.user?{id:me.user.id,name:me.user.name,gold:me.user.gold}:'none');
+ console.log('MESSAGES survived:',JSON.stringify(mine.map(m=>({id:m.id,text:m.text.slice(0,40)}))));
+ console.log('PM convs:',JSON.stringify(convs&&convs.data?convs.data.map(c=>({peer:c.peer.name,last:c.last&&c.last.text.slice(0,30)})):convs).slice(0,200));
+ console.log('PM thread msgs:',JSON.stringify((pmOpen&&pmOpen.data&&pmOpen.data.messages||[]).map(m=>m.text.slice(0,40))));
+ console.log('ADMIN profile:',admin&&admin.user?{id:admin.user.id,name:admin.user.name,rank:admin.user.rank}:admin);
+ s.close();
+})().catch(e=>{console.error('ERR',e.message);process.exit(1)});

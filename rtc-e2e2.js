@@ -1,5 +1,5 @@
 const puppeteer=require('puppeteer-core');
-const B='http://127.0.0.1:3419';
+const B='https://sawalef-v2.onrender.com';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const args=['--no-sandbox','--disable-dev-shm-usage','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'];
 (async()=>{
