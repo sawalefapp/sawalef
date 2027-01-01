@@ -14,7 +14,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  await p.evaluate(()=>{const i=[...document.querySelectorAll('i')].find(e=>/person_2_fill/.test(e.textContent||''));(i&&(i.closest('button')||i)||{click(){}}).click();});
  await sleep(2000);
  const info=await p.evaluate(()=>{
-   const els=[...document.querySelectorAll('*')].filter(e=>e.children.length===0&&/^عضو\s*\d+$/.test((e.textContent||'').replace(/\s+/g,' ').trim()));
+   const els=[...document.querySelectorAll('*')].filter(e=>e.children.length===0&&/35808|92914|50680/.test((e.textContent||'').replace(/\s+/g,'')));
    return els.slice(0,4).map(e=>{const cs=getComputedStyle(e);const r=e.getBoundingClientRect();
      return {c:String(e.className).slice(0,40),t:e.textContent.trim(),w:Math.round(r.width),h:Math.round(r.height),ws:cs.whiteSpace,wb:cs.wordBreak,ls:cs.letterSpacing,fs:cs.fontSize,ow:cs.overflowWrap,parent:String(e.parentElement.className).slice(0,40),pw:Math.round(e.parentElement.getBoundingClientRect().width)};});
  });
