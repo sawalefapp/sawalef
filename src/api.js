@@ -140,7 +140,19 @@ async function handleApi(req, res, url, ctx) {
   if (p === '/api/profile/avatars') {
     const u = currentUser(req);
     if (!u) return send(res, 401, { error: 'unauthorized' });
-    return send(res, 200, { gallery: [], mine: [], current: u.avatar || '' });
+    let data = { groups: [], gallery: [] };
+    try { data = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'data', 'avatars.json'), 'utf8')); } catch { /* */ }
+    const gallery = (data.gallery || []).map((g) => ({ file: g.file, url: g.url, group: g.group }));
+    if (method === 'POST') {
+      const body = await readJson(req);
+      const file = String(body.file || body.avatar || '').split('/').pop();
+      const hit = gallery.find((g) => g.file === file);
+      if (!hit) return send(res, 400, { error: 'bad_avatar' });
+      store.raw().prepare('UPDATE users SET avatar = ? WHERE id = ?').run(hit.url.split('?')[0], u.id);
+      return send(res, 200, { ok: true, current: hit.file, user: publicUser(store.userById(u.id)) });
+    }
+    const cur = (u.avatar || '').split('/').pop() || 'default_avatar.png';
+    return send(res, 200, { groups: data.groups || [], gallery, mine: [], current: cur });
   }
   if (p === '/api/profile' || p.startsWith('/api/profile/')) {
     const u = currentUser(req);

@@ -1,0 +1,205 @@
+{
+ "groups": [
+  "people",
+  "anim",
+  "nature",
+  "other"
+ ],
+ "gallery": [
+  {
+   "file": "default_avatar.png",
+   "url": "/media/default_images/avatar/default_logo_neutral.png?v=4",
+   "group": "people"
+  },
+  {
+   "file": "default_anim_butterfly.svg",
+   "url": "/media/default_images/avatar/default_anim_butterfly.svg",
+   "group": "anim"
+  },
+  {
+   "file": "default_anim_glasses.svg",
+   "url": "/media/default_images/avatar/default_anim_glasses.svg",
+   "group": "anim"
+  },
+  {
+   "file": "default_anim_hearts.svg",
+   "url": "/media/default_images/avatar/default_anim_hearts.svg",
+   "group": "anim"
+  },
+  {
+   "file": "default_anim_hijab.svg",
+   "url": "/media/default_images/avatar/default_anim_hijab.svg",
+   "group": "anim"
+  },
+  {
+   "file": "default_anim_moon.svg",
+   "url": "/media/default_images/avatar/default_anim_moon.svg",
+   "group": "anim"
+  },
+  {
+   "file": "default_anim_music.svg",
+   "url": "/media/default_images/avatar/default_anim_music.svg",
+   "group": "anim"
+  },
+  {
+   "file": "default_anim_petals.svg",
+   "url": "/media/default_images/avatar/default_anim_petals.svg",
+   "group": "anim"
+  },
+  {
+   "file": "default_anim_queen.svg",
+   "url": "/media/default_images/avatar/default_anim_queen.svg",
+   "group": "anim"
+  },
+  {
+   "file": "default_nature_aurora.svg",
+   "url": "/media/default_images/avatar/default_nature_aurora.svg",
+   "group": "nature"
+  },
+  {
+   "file": "default_nature_balloon.svg",
+   "url": "/media/default_images/avatar/default_nature_balloon.svg",
+   "group": "nature"
+  },
+  {
+   "file": "default_nature_blossom.svg",
+   "url": "/media/default_images/avatar/default_nature_blossom.svg",
+   "group": "nature"
+  },
+  {
+   "file": "default_nature_desert.svg",
+   "url": "/media/default_images/avatar/default_nature_desert.svg",
+   "group": "nature"
+  },
+  {
+   "file": "default_nature_forest.svg",
+   "url": "/media/default_images/avatar/default_nature_forest.svg",
+   "group": "nature"
+  },
+  {
+   "file": "default_nature_moon.svg",
+   "url": "/media/default_images/avatar/default_nature_moon.svg",
+   "group": "nature"
+  },
+  {
+   "file": "default_nature_mountain.svg",
+   "url": "/media/default_images/avatar/default_nature_mountain.svg",
+   "group": "nature"
+  },
+  {
+   "file": "default_nature_rain.svg",
+   "url": "/media/default_images/avatar/default_nature_rain.svg",
+   "group": "nature"
+  },
+  {
+   "file": "default_nature_sea.svg",
+   "url": "/media/default_images/avatar/default_nature_sea.svg",
+   "group": "nature"
+  },
+  {
+   "file": "default_nature_sunflower.svg",
+   "url": "/media/default_images/avatar/default_nature_sunflower.svg",
+   "group": "nature"
+  },
+  {
+   "file": "default_nature_sunset.svg",
+   "url": "/media/default_images/avatar/default_nature_sunset.svg",
+   "group": "nature"
+  },
+  {
+   "file": "default_nature_waterfall.svg",
+   "url": "/media/default_images/avatar/default_nature_waterfall.svg",
+   "group": "nature"
+  },
+  {
+   "file": "default_other_cat.svg",
+   "url": "/media/default_images/avatar/default_other_cat.svg",
+   "group": "other"
+  },
+  {
+   "file": "default_other_coffee.svg",
+   "url": "/media/default_images/avatar/default_other_coffee.svg",
+   "group": "other"
+  },
+  {
+   "file": "default_other_crown.svg",
+   "url": "/media/default_images/avatar/default_other_crown.svg",
+   "group": "other"
+  },
+  {
+   "file": "default_other_football.svg",
+   "url": "/media/default_images/avatar/default_other_football.svg",
+   "group": "other"
+  },
+  {
+   "file": "default_other_fox.svg",
+   "url": "/media/default_images/avatar/default_other_fox.svg",
+   "group": "other"
+  },
+  {
+   "file": "default_other_headphones.svg",
+   "url": "/media/default_images/avatar/default_other_headphones.svg",
+   "group": "other"
+  },
+  {
+   "file": "default_other_heart.svg",
+   "url": "/media/default_images/avatar/default_other_heart.svg",
+   "group": "other"
+  },
+  {
+   "file": "default_other_lion.svg",
+   "url": "/media/default_images/avatar/default_other_lion.svg",
+   "group": "other"
+  },
+  {
+   "file": "default_other_owl.svg",
+   "url": "/media/default_images/avatar/default_other_owl.svg",
+   "group": "other"
+  },
+  {
+   "file": "default_other_panda.svg",
+   "url": "/media/default_images/avatar/default_other_panda.svg",
+   "group": "other"
+  },
+  {
+   "file": "default_other_rose.svg",
+   "url": "/media/default_images/avatar/default_other_rose.svg",
+   "group": "other"
+  },
+  {
+   "file": "default_other_star.svg",
+   "url": "/media/default_images/avatar/default_other_star.svg",
+   "group": "other"
+  },
+  {
+   "file": "default_people_01.svg",
+   "url": "/media/default_images/avatar/default_people_01.svg",
+   "group": "people"
+  },
+  {
+   "file": "default_people_02.svg",
+   "url": "/media/default_images/avatar/default_people_02.svg",
+   "group": "people"
+  },
+  {
+   "file": "default_people_03.svg",
+   "url": "/media/default_images/avatar/default_people_03.svg",
+   "group": "people"
+  },
+  {
+   "file": "default_people_04.svg",
+   "url": "/media/default_images/avatar/default_people_04.svg",
+   "group": "people"
+  },
+  {
+   "file": "default_people_05.svg",
+   "url": "/media/default_images/avatar/default_people_05.svg",
+   "group": "people"
+  },
+  {
+   "file": "default_people_06.svg",
+   "url": "/media/default_images/avatar/default_people_06.svg",
+   "group": "people"
+  }
+ ]
+}
