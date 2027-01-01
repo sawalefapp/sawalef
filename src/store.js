@@ -90,6 +90,8 @@ CREATE INDEX IF NOT EXISTS idx_notifs_user ON notifications (user_id, id);
 `;
 
 const now = () => Date.now();
+let _dirty = true;
+const touchDirty = () => { _dirty = true; };
 const db = new DatabaseSync(path.join(DATA_DIR, 'sawalef.db'));
 db.exec(SCHEMA);
 
@@ -153,6 +155,7 @@ const store = {
   now,
 
   createUser({ name, password, gender = 1, isGuest = true, rank }) {
+    touchDirty();
     const ts = now();
     const r = rank === undefined ? (isGuest ? 0 : 1) : rank;
     const info = db.prepare(`INSERT INTO users (name,name_lower,password_hash,gender,rank,rank_key,is_guest,avatar,created_at,last_seen)
@@ -172,10 +175,12 @@ const store = {
     return !!row && !!row.password_hash && row.password_hash === hash(pw);
   },
   touch(id) {
+    touchDirty();
     db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), id);
   },
 
   createSession(userId, device) {
+    touchDirty();
     const t = token();
     const ts = now();
     db.prepare('INSERT INTO sessions (token,user_id,device,created_at,expires_at) VALUES (?,?,?,?,?)')
@@ -199,6 +204,7 @@ const store = {
     db.prepare('UPDATE sessions SET device = ? WHERE token = ?').run(dt, t);
   },
   deleteSession(t) {
+    touchDirty();
     db.prepare('DELETE FROM sessions WHERE token = ?').run(t);
   },
 
@@ -216,6 +222,7 @@ const store = {
   },
 
   addMessage({ roomId, userId, text = '', kind = 'message', replyId = null, media = '' }) {
+    touchDirty();
     const ts = now();
     const info = db.prepare('INSERT INTO messages (room_id,user_id,kind,text,media,reply_id,ts) VALUES (?,?,?,?,?,?,?)')
       .run(roomId, userId, kind, text, media, replyId, ts);
@@ -244,6 +251,7 @@ const store = {
     return rows.reverse().map((r) => this.message(r.id)).filter(Boolean);
   },
   removeMessage(id, byUser) {
+    touchDirty();
     const m = db.prepare('SELECT * FROM messages WHERE id = ?').get(id);
     if (!m) return { ok: false, error: 'not_found' };
     const mine = m.user_id === byUser.id;
@@ -253,6 +261,7 @@ const store = {
   },
 
   notify(userId, kind, text) {
+    touchDirty();
     const info = db.prepare('INSERT INTO notifications (user_id,kind,text,ts) VALUES (?,?,?,?)')
       .run(userId, kind, text, now());
     return { id: Number(info.lastInsertRowid), kind, text, ts: now(), seen: false };
@@ -272,4 +281,47 @@ const store = {
   },
 };
 
-module.exports = { store, publicUser, rankKeyFor, hash };
+// ---------- لقطة الحالة (للحفظ على D1) ----------
+const SNAP_MSG_LIMIT = 3000;
+
+function snapshot() {
+  const users = db.prepare('SELECT * FROM users ORDER BY id').all();
+  const rooms = db.prepare('SELECT * FROM rooms ORDER BY id').all();
+  const messages = db.prepare('SELECT * FROM messages ORDER BY id DESC LIMIT ?').all(SNAP_MSG_LIMIT).reverse();
+  const notifications = db.prepare('SELECT * FROM notifications ORDER BY id DESC LIMIT 2000').all().reverse();
+  const sessions = db.prepare('SELECT * FROM sessions WHERE expires_at > ?').all(Date.now());
+  return { v: 1, at: Date.now(), users, rooms, messages, notifications, sessions };
+}
+
+function isEmpty() {
+  return db.prepare('SELECT COUNT(*) AS n FROM users').get().n === 0
+    && db.prepare('SELECT COUNT(*) AS n FROM messages').get().n === 0;
+}
+
+function restore(snap) {
+  if (!snap || !Array.isArray(snap.users)) return false;
+  const insUser = db.prepare(`INSERT OR REPLACE INTO users (id,name,name_lower,password_hash,gender,rank,rank_key,avatar,is_guest,gold,ruby,tier,verified,hidden,title,title_color,created_at,last_seen)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  const insRoom = db.prepare(`INSERT OR REPLACE INTO rooms (id,name,description,topic,icon,kind,mics,mic_on,mic_seats,mic_rank,mic_style,songs,cast,cast_start,cast_watch,max_users,pinned,access,locked)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  const insMsg = db.prepare(`INSERT OR REPLACE INTO messages (id,room_id,user_id,kind,text,media,reply_id,ts,deleted) VALUES (?,?,?,?,?,?,?,?,?)`);
+  const insNotif = db.prepare(`INSERT OR REPLACE INTO notifications (id,user_id,kind,text,ts,seen) VALUES (?,?,?,?,?,?)`);
+  const insSess = db.prepare(`INSERT OR REPLACE INTO sessions (token,user_id,device,created_at,expires_at) VALUES (?,?,?,?,?)`);
+  db.exec('BEGIN');
+  try {
+    for (const u of snap.users || []) insUser.run(u.id, u.name, u.name_lower, u.password_hash, u.gender, u.rank, u.rank_key, u.avatar, u.is_guest, u.gold, u.ruby, u.tier, u.verified, u.hidden, u.title, u.title_color, u.created_at, u.last_seen);
+    for (const r of snap.rooms || []) insRoom.run(r.id, r.name, r.description, r.topic, r.icon, r.kind, r.mics, r.mic_on, r.mic_seats, r.mic_rank, r.mic_style, r.songs, r.cast, r.cast_start, r.cast_watch, r.max_users, r.pinned, r.access, r.locked);
+    for (const m of snap.messages || []) insMsg.run(m.id, m.room_id, m.user_id, m.kind, m.text, m.media, m.reply_id, m.ts, m.deleted);
+    for (const n of snap.notifications || []) insNotif.run(n.id, n.user_id, n.kind, n.text, n.ts, n.seen);
+    for (const t of snap.sessions || []) insSess.run(t.token, t.user_id, t.device, t.created_at, t.expires_at);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+  return true;
+}
+
+const takeDirty = () => { const d = _dirty; _dirty = false; return d; };
+
+module.exports = { store, publicUser, rankKeyFor, hash, snapshot, restore, isEmpty, takeDirty };

@@ -5,7 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { Server } = require('socket.io');
 const { handleApi, currentUser, send } = require('./src/api');
-const { store, publicUser } = require('./src/store');
+const { store, publicUser, snapshot, restore, isEmpty, takeDirty } = require('./src/store');
+const d1 = require('./src/d1');
 const { attach } = require('./src/rt');
 const { SITE } = require('./src/config');
 
@@ -130,6 +131,39 @@ const io = new Server(server, {
 
 attach(io, ctx);
 
+// ---------- الحفظ الدائم على D1 ----------
+async function bootPersistence() {
+  if (!d1.enabled) {
+    console.log('persistence: D1 not configured — running local-only (data is lost on restart)');
+    return;
+  }
+  await d1.ensure();
+  if (isEmpty()) {
+    const snap = await d1.load('state');
+    if (snap) {
+      const ok = restore(snap);
+      console.log(`persistence: restored from D1 — users=${snap.users ? snap.users.length : 0} messages=${snap.messages ? snap.messages.length : 0} (${ok})`);
+    } else {
+      console.log('persistence: D1 reachable, no snapshot yet — starting fresh');
+    }
+  } else {
+    console.log('persistence: local data present — not restoring');
+  }
+  setInterval(async () => {
+    if (!takeDirty()) return;
+    try {
+      await d1.save('state', snapshot());
+    } catch (err) {
+      console.error('persistence: save failed —', err && err.message);
+    }
+  }, 1000).unref();
+  process.on('SIGTERM', async () => {
+    try { await d1.save('state', snapshot()); } catch { /* ignore */ }
+    process.exit(0);
+  });
+}
+
 server.listen(PORT, () => {
   console.log(`sawalef v2 listening on ${PORT} · site="${SITE.title}" · ${JSON.stringify(store.counts())}`);
+  bootPersistence().catch((err) => console.error('persistence boot failed:', err && err.message));
 });
