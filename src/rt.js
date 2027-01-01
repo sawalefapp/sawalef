@@ -186,14 +186,14 @@ function attach(io, ctx) {
       { id: 2, title: 'وردة', image: '/media/emoticon/animated/chat12-rose.gif', cost: 25, secs: 3, motion: 'float' },
       { id: 3, title: 'بوسة', image: '/media/emoticon/animated/chat12-cheek-kiss.gif', cost: 50, secs: 4, motion: 'burst' },
       { id: 4, title: 'احتفال', image: '/media/emoticon/animated/chat12-confetti.gif', cost: 100, secs: 5, motion: 'burst' },
-    ].map((g) => ({ ...g, cat: 'all' }));
+    ].map((g) => ({ ...g, cat: 'هدايا' }));
 
     socket.on('gift:list', (_p, cb) => {
       const u = me();
       return reply(cb, {
         enabled: true,
         gifts: GIFTS,
-        categories: ['all'],
+        categories: ['هدايا'],
         gold: u ? Number(u.gold || 0) : 0,
         ruby: u ? Number(u.ruby || 0) : 0,
       });
