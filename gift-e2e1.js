@@ -16,10 +16,10 @@ const emit=(s,ev,p)=>new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Erro
   const rooms=await emit(s,'rooms',{}).catch(e=>e.message);
   const roomId=(Array.isArray(rooms)&&rooms[0]&&rooms[0].id)||1;
   await emit(s,'room:join',{roomId}).catch(()=>{});
-  const w1=await emit(s,'wallet',{}).catch(e=>e.message);
+  let w1=null; s.on('wallet',x=>{w1=x;}); await sleep(800);
   const ack=await emit(s,'gift:send',{targetId:T.body.user.id,giftId:1,qty:1}).catch(e=>e.message);
   await sleep(2000);
-  const w2=await emit(s,'wallet',{}).catch(e=>e.message);
+  let w2=null; s.on('wallet',x=>{w2=x;}); await sleep(1500);
   const hist=await emit(s,'msg:history',{roomId}).catch(e=>e.message);
   const arr=Array.isArray(hist)?hist:(hist&&hist.messages)||[];
   const giftMsg=arr.filter(m=>/gift/.test(String(m.type||''))).slice(-2);
