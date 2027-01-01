@@ -267,27 +267,102 @@ async function handleApi(req, res, url, ctx) {
     if (!u) return send(res, 401, { error: 'unauthorized' });
     return send(res, 200, { state: u.verified ? 'verified' : 'none' });
   }
-  if (p === '/api/shop' || (p.startsWith('/api/shop/') && !['/api/shop/looks', '/api/shop/frame'].includes(p))) {
+  // ---------- المتجر: نفس أقسام المرجع (إطارات، خلفيات أسماء، تأثيرات، قصاصات، فقاعات، لقب، موسيقى، خلفيات ملف، دخول، شارات، هدايا، حزم) ----------
+  const shopData = () => {
+    try { return JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'data', 'shop.json'), 'utf8')); }
+    catch { return { sections: [], items: [], titleColors: [], tiers: {} }; }
+  };
+  const shopPayload = (u) => {
+    const d = shopData();
+    let wears = {};
+    try { wears = JSON.parse((u && u.wears) || '{}'); } catch { wears = {}; }
+    let purchases = [];
+    try { purchases = store.listPurchases ? store.listPurchases(u ? u.id : 0) : []; } catch { purchases = []; }
+    return {
+      gold: u ? u.gold : 0,
+      ruby: u ? u.ruby : 0,
+      level: u ? Number(u.level || 1) : 1,
+      title: u && u.title ? { text: u.title, color: u.title_color || '' } : null,
+      frame: (u && u.frame) || '',
+      bg: (u && u.bg) || '',
+      music: (u && u.music) || '',
+      wears,
+      items: d.items || [],
+      sections: d.sections || [],
+      titleColors: d.titleColors || [],
+      purchases,
+      looks: (d.items || []).filter((x) => x.kind === 'frame'),
+      packs: (d.items || []).filter((x) => x.kind === 'pack'),
+    };
+  };
+  if (p === '/api/shop') {
+    const u = currentUser(req);
+    if (method === 'POST') {
+      if (!u) return send(res, 401, { error: 'unauthorized' });
+      return send(res, 200, shopPayload(u));
+    }
+    return send(res, 200, shopPayload(u));
+  }
+  if (p === '/api/shop/buy' && method === 'POST') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    const body = await readJson(req);
+    const code = String(body.code || '');
+    const d = shopData();
+    const item = (d.items || []).find((x) => x.code === code);
+    if (!item) return send(res, 400, { error: 'bad_item' });
+    const price = Number(item.price || 0);
+    if (price > Number(u.gold || 0)) return send(res, 400, { error: 'no_gold' });
+    if (price > 0) store.addGold(u.id, -price);
+    store.addPurchase && store.addPurchase(u.id, item);
+    if (item.kind === 'frame') store.setUserSlot(u.id, 'frame', item.code);
+    else if (item.kind === 'bg') store.setUserSlot(u.id, 'bg', item.code);
+    else if (item.kind === 'music') store.setUserSlot(u.id, 'music', item.code);
+    else if (item.kind !== 'pack' && item.kind !== 'gifts') store.setUserSlot(u.id, item.kind, item.code);
+    return send(res, 200, shopPayload(store.userById(u.id)));
+  }
+  if (p === '/api/shop/wear' && method === 'POST') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    const body = await readJson(req);
+    const slot = String(body.slot || '');
+    const code = String(body.code || '');
+    if (!['fx', 'confetti', 'bubble', 'pbg', 'entrance', 'badge'].includes(slot)) return send(res, 400, { error: 'bad_slot' });
+    store.setUserSlot(u.id, slot, code);
+    return send(res, 200, shopPayload(store.userById(u.id)));
+  }
+  if (p === '/api/shop/bg' && method === 'POST') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    const body = await readJson(req);
+    store.setUserSlot(u.id, 'bg', String(body.code || ''));
+    return send(res, 200, shopPayload(store.userById(u.id)));
+  }
+  if (p === '/api/shop/title' && method === 'POST') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    const body = await readJson(req);
+    store.setTitle(u.id, String(body.text || '').slice(0, 30), String(body.color || ''));
+    return send(res, 200, shopPayload(store.userById(u.id)));
+  }
+  if (p === '/api/shop/music' && method === 'POST') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    return send(res, 200, shopPayload(u));
+  }
+  if (p === '/api/shop/music/remove' && method === 'POST') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    store.setUserSlot(u.id, 'music', '');
+    return send(res, 200, shopPayload(store.userById(u.id)));
+  }
+  if (p.startsWith('/api/shop/') && !['/api/shop/looks', '/api/shop/frame', '/api/shop/buy', '/api/shop/wear', '/api/shop/bg', '/api/shop/title', '/api/shop/music', '/api/shop/music/remove'].includes(p)) {
     const u = currentUser(req);
     if (method === 'POST') {
       if (!u) return send(res, 401, { error: 'unauthorized' });
       return send(res, 200, { ok: true });
     }
-    const gold = u ? u.gold : 0;
-    return send(res, 200, {
-      gold,
-      wears: {},
-      level: 0,
-      frame: null,
-      bg: null,
-      music: null,
-      topup: store.getSetting('topup', ''),
-      items: [],
-      purchases: [],
-      looks: [],
-      packs: [],
-      gifts: [],
-    });
+    return send(res, 200, shopPayload(u));
   }
   // اختيار الإطار (المرجع بيحفظه على /api/shop/frame)
   if (p === '/api/shop/frame' && method === 'POST') {

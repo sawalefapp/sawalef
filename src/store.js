@@ -35,6 +35,17 @@ CREATE TABLE IF NOT EXISTS users (
 );
 CREATE INDEX IF NOT EXISTS idx_users_name ON users (name_lower);
 
+CREATE TABLE IF NOT EXISTS purchases (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id   INTEGER NOT NULL,
+  code      TEXT NOT NULL,
+  kind      TEXT NOT NULL,
+  name      TEXT NOT NULL DEFAULT '',
+  price     INTEGER NOT NULL DEFAULT 0,
+  ts        INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_purchases_user ON purchases (user_id);
+
 CREATE TABLE IF NOT EXISTS sessions (
   token      TEXT PRIMARY KEY,
   user_id    INTEGER NOT NULL,
@@ -144,6 +155,9 @@ for (const sql of [
   "ALTER TABLE users ADD COLUMN cover TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE users ADD COLUMN tier_until INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE users ADD COLUMN frame TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE users ADD COLUMN bg TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE users ADD COLUMN music TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE users ADD COLUMN wears TEXT NOT NULL DEFAULT '{}'",
 ]) { try { db.exec(sql); } catch { /* العمود موجود */ } }
 
 // بذور الغرف مرة واحدة
@@ -196,6 +210,7 @@ function publicUser(row) {
     pmMode: row.pm_mode || 'all',
     joinedAt: row.created_at,
     frame: row.frame || null,
+    bg: row.bg || null,
     bg: null,
     bubble: null,
     pbg: null,
@@ -456,6 +471,20 @@ const store = {
     return this.ignoreList(userId);
   },
 
+  setUserSlot(userId, slot, code) {
+    touchDirty();
+    const col = { frame: 'frame', bg: 'bg', music: 'music' }[slot];
+    if (col) { db.prepare(`UPDATE users SET ${col} = ? WHERE id = ?`).run(String(code || ''), userId); return; }
+    const row = db.prepare('SELECT wears FROM users WHERE id = ?').get(userId);
+    let wears = {};
+    try { wears = JSON.parse(row && row.wears || '{}'); } catch { wears = {}; }
+    if (code) wears[slot] = code; else delete wears[slot];
+    db.prepare('UPDATE users SET wears = ? WHERE id = ?').run(JSON.stringify(wears), userId);
+  },
+  setTitle(userId, text, color) {
+    touchDirty();
+    db.prepare('UPDATE users SET title = ?, title_color = ? WHERE id = ?').run(String(text || ''), String(color || ''), userId);
+  },
   setFrame(userId, code) {
     touchDirty();
     db.prepare('UPDATE users SET frame = ? WHERE id = ?').run(String(code || ''), userId);
@@ -479,6 +508,15 @@ const store = {
     const g = Math.max(0, Math.min(100000000, Math.trunc(Number(gold) || 0)));
     db.prepare('UPDATE users SET gold = ? WHERE id = ?').run(g, userId);
     return g;
+  },
+  addPurchase(userId, item) {
+    touchDirty();
+    db.prepare('INSERT INTO purchases (user_id,code,kind,name,price,ts) VALUES (?,?,?,?,?,?)')
+      .run(userId, item.code, item.kind, item.name || '', Number(item.price || 0), Date.now());
+  },
+  listPurchases(userId) {
+    if (!userId) return [];
+    return db.prepare('SELECT code,kind,name,price,ts FROM purchases WHERE user_id = ? ORDER BY id DESC LIMIT 100').all(userId);
   },
   addGold(userId, delta) {
     const u = this.userById(userId);
@@ -629,7 +667,8 @@ function snapshot() {
   const settings = db.prepare('SELECT key,value FROM settings').all();
   const friends = db.prepare('SELECT * FROM friends').all();
   const ignores = db.prepare('SELECT * FROM ignores').all();
-  return { v: 1, at: Date.now(), users, rooms, messages, notifications, pm, sessions, settings, friends, ignores };
+  const purchases = db.prepare('SELECT * FROM purchases ORDER BY id DESC LIMIT 5000').all().reverse();
+  return { v: 1, at: Date.now(), users, rooms, messages, notifications, pm, sessions, settings, friends, ignores, purchases };
 }
 
 function isEmpty() {
@@ -639,25 +678,27 @@ function isEmpty() {
 
 function restore(snap) {
   if (!snap || !Array.isArray(snap.users)) return false;
-  const insUser = db.prepare(`INSERT OR REPLACE INTO users (id,name,name_lower,password_hash,gender,rank,rank_key,avatar,is_guest,gold,ruby,tier,verified,hidden,title,title_color,pm_mode,created_at,last_seen,banned_until,ban_reason,warnings,about,age,country,language,relation,cover,frame)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  const insUser = db.prepare(`INSERT OR REPLACE INTO users (id,name,name_lower,password_hash,gender,rank,rank_key,avatar,is_guest,gold,ruby,tier,verified,hidden,title,title_color,pm_mode,created_at,last_seen,banned_until,ban_reason,warnings,about,age,country,language,relation,cover,frame,bg,music,wears)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   const insRoom = db.prepare(`INSERT OR REPLACE INTO rooms (id,name,description,topic,icon,kind,mics,mic_on,mic_seats,mic_rank,mic_style,songs,cast,cast_start,cast_watch,max_users,pinned,access,locked,sort)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   const insMsg = db.prepare(`INSERT OR REPLACE INTO messages (id,room_id,user_id,kind,text,media,reply_id,ts,deleted) VALUES (?,?,?,?,?,?,?,?,?)`);
   const insFriend = db.prepare('INSERT OR REPLACE INTO friends (user_id,peer_id,state,by_id,ts) VALUES (?,?,?,?,?)');
   const insIgnore = db.prepare('INSERT OR REPLACE INTO ignores (user_id,peer_id,ts) VALUES (?,?,?)');
   const insSetting = db.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)');
+  const insPurchase = db.prepare('INSERT OR REPLACE INTO purchases (id,user_id,code,kind,name,price,ts) VALUES (?,?,?,?,?,?,?)');
   const insPm = db.prepare(`INSERT OR REPLACE INTO pm_messages (id,from_id,to_id,text,media,ts,read_at,del_from,del_to) VALUES (?,?,?,?,?,?,?,?,?)`);
   const insNotif = db.prepare(`INSERT OR REPLACE INTO notifications (id,user_id,kind,text,ts,seen) VALUES (?,?,?,?,?,?)`);
   const insSess = db.prepare(`INSERT OR REPLACE INTO sessions (token,user_id,device,created_at,expires_at) VALUES (?,?,?,?,?)`);
   db.exec('BEGIN');
   try {
-    for (const u of snap.users || []) insUser.run(u.id, u.name, u.name_lower, u.password_hash, u.gender, u.rank, u.rank_key, u.avatar, u.is_guest, u.gold, u.ruby, u.tier, u.verified, u.hidden, u.title, u.title_color, u.pm_mode || 'all', u.created_at, u.last_seen, Number(u.banned_until || 0), u.ban_reason || '', Number(u.warnings || 0), u.about || '', Number(u.age || 0), u.country || '', u.language || 'ar', u.relation || '', u.cover || '', u.frame || '');
+    for (const u of snap.users || []) insUser.run(u.id, u.name, u.name_lower, u.password_hash, u.gender, u.rank, u.rank_key, u.avatar, u.is_guest, u.gold, u.ruby, u.tier, u.verified, u.hidden, u.title, u.title_color, u.pm_mode || 'all', u.created_at, u.last_seen, Number(u.banned_until || 0), u.ban_reason || '', Number(u.warnings || 0), u.about || '', Number(u.age || 0), u.country || '', u.language || 'ar', u.relation || '', u.cover || '', u.frame || '', u.bg || '', u.music || '', u.wears || '{}');
     for (const r of snap.rooms || []) insRoom.run(r.id, r.name, r.description, r.topic, r.icon, r.kind, r.mics, r.mic_on, r.mic_seats, r.mic_rank, r.mic_style, r.songs, r.cast, r.cast_start, r.cast_watch, r.max_users, r.pinned, r.access, r.locked, Number(r.sort || 0));
     for (const m of snap.messages || []) insMsg.run(m.id, m.room_id, m.user_id, m.kind, m.text, m.media, m.reply_id, m.ts, m.deleted);
     for (const f of snap.friends || []) insFriend.run(f.user_id, f.peer_id, f.state, f.by_id, f.ts);
     for (const g of snap.ignores || []) insIgnore.run(g.user_id, g.peer_id, g.ts);
     for (const t of snap.settings || []) insSetting.run(t.key, t.value);
+    for (const b of snap.purchases || []) insPurchase.run(b.id, b.user_id, b.code, b.kind, b.name || '', Number(b.price || 0), b.ts);
     for (const m of snap.pm || []) insPm.run(m.id, m.from_id, m.to_id, m.text, m.media, m.ts, m.read_at, m.del_from, m.del_to);
     for (const n of snap.notifications || []) insNotif.run(n.id, n.user_id, n.kind, n.text, n.ts, n.seen);
     for (const t of snap.sessions || []) insSess.run(t.token, t.user_id, t.device, t.created_at, t.expires_at);

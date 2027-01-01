@@ -1,0 +1,778 @@
+{
+ "sections": [
+  {
+   "kind": "frame",
+   "name": "الإطارات"
+  },
+  {
+   "kind": "bg",
+   "name": "خلفيات الأسماء"
+  },
+  {
+   "kind": "fx",
+   "name": "تأثيرات الأسماء"
+  },
+  {
+   "kind": "confetti",
+   "name": "القصاصات"
+  },
+  {
+   "kind": "bubble",
+   "name": "فقاعات المحادثة"
+  },
+  {
+   "kind": "title",
+   "name": "لقبك الخاص"
+  },
+  {
+   "kind": "music",
+   "name": "موسيقى الملف الشخصي"
+  },
+  {
+   "kind": "pbg",
+   "name": "خلفيات الملف الشخصي"
+  },
+  {
+   "kind": "entrance",
+   "name": "تأثيرات الدخول"
+  },
+  {
+   "kind": "badge",
+   "name": "الشارات التجميلية"
+  },
+  {
+   "kind": "gifts",
+   "name": "الهدايا"
+  },
+  {
+   "kind": "pack",
+   "name": "حزم التميز"
+  }
+ ],
+ "items": [
+  {
+   "code": "look_sunset",
+   "kind": "frame",
+   "name": "غروب",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "look_gold",
+   "kind": "frame",
+   "name": "ذهبية",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "look_neon",
+   "kind": "frame",
+   "name": "نيون",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "look_flame",
+   "kind": "frame",
+   "name": "لهب",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "look_ice",
+   "kind": "frame",
+   "name": "جليد",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "look_royal",
+   "kind": "frame",
+   "name": "ملكية",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "look_hearts",
+   "kind": "frame",
+   "name": "قلوب",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "look_leaves",
+   "kind": "frame",
+   "name": "أوراق",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "look_rainbow",
+   "kind": "frame",
+   "name": "قوس قزح",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "look_energy",
+   "kind": "frame",
+   "name": "طاقة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "look_aurora",
+   "kind": "frame",
+   "name": "شفق",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "look_emerald",
+   "kind": "frame",
+   "name": "زمرد",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "look_platinum",
+   "kind": "frame",
+   "name": "بلاتين",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "look_stars",
+   "kind": "frame",
+   "name": "نجوم",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "look_galaxy",
+   "kind": "frame",
+   "name": "مجرة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "look_diamond",
+   "kind": "frame",
+   "name": "ماسة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_l_rose",
+   "kind": "bg",
+   "name": "وردي",
+   "group": "ألوان فاتحة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_l_sky",
+   "kind": "bg",
+   "name": "سماوي",
+   "group": "ألوان فاتحة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_l_mint",
+   "kind": "bg",
+   "name": "نعناعي",
+   "group": "ألوان فاتحة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_l_lemon",
+   "kind": "bg",
+   "name": "ليموني",
+   "group": "ألوان فاتحة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_l_lilac",
+   "kind": "bg",
+   "name": "ليلكي",
+   "group": "ألوان فاتحة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_l_peach",
+   "kind": "bg",
+   "name": "خوخي",
+   "group": "ألوان فاتحة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_l_pearl",
+   "kind": "bg",
+   "name": "لؤلؤي",
+   "group": "ألوان فاتحة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_l_aqua",
+   "kind": "bg",
+   "name": "مائي",
+   "group": "ألوان فاتحة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_d_ruby",
+   "kind": "bg",
+   "name": "ياقوتي",
+   "group": "ألوان داكنة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_d_ocean",
+   "kind": "bg",
+   "name": "محيطي",
+   "group": "ألوان داكنة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_d_forest",
+   "kind": "bg",
+   "name": "غابة",
+   "group": "ألوان داكنة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_d_royal",
+   "kind": "bg",
+   "name": "ملكي",
+   "group": "ألوان داكنة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_d_night",
+   "kind": "bg",
+   "name": "ليلي",
+   "group": "ألوان داكنة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_d_sunset",
+   "kind": "bg",
+   "name": "غروب",
+   "group": "ألوان داكنة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_d_cocoa",
+   "kind": "bg",
+   "name": "بني",
+   "group": "ألوان داكنة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_d_coal",
+   "kind": "bg",
+   "name": "فحمي",
+   "group": "ألوان داكنة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_a_stars",
+   "kind": "bg",
+   "name": "هلال ونجوم",
+   "group": "رسومات",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_a_sea",
+   "kind": "bg",
+   "name": "أمواج",
+   "group": "رسومات",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_a_peaks",
+   "kind": "bg",
+   "name": "جبال",
+   "group": "رسومات",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_a_hearts",
+   "kind": "bg",
+   "name": "قلوب",
+   "group": "رسومات",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_a_city",
+   "kind": "bg",
+   "name": "مدينة",
+   "group": "رسومات",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_a_dunes",
+   "kind": "bg",
+   "name": "كثبان",
+   "group": "رسومات",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_m_aurora",
+   "kind": "bg",
+   "name": "شفق",
+   "group": "متحركة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_m_gold",
+   "kind": "bg",
+   "name": "لمعة ذهبية",
+   "group": "متحركة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_m_snow",
+   "kind": "bg",
+   "name": "ثلج",
+   "group": "متحركة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bg_m_bubbles",
+   "kind": "bg",
+   "name": "فقاعات",
+   "group": "متحركة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "fx_shine",
+   "kind": "fx",
+   "name": "لمعان",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "fx_gradient",
+   "kind": "fx",
+   "name": "تدرّج",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "fx_glow",
+   "kind": "fx",
+   "name": "توهّج",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "cf_paper",
+   "kind": "confetti",
+   "name": "ورق ملوّن",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "cf_stars",
+   "kind": "confetti",
+   "name": "نجوم",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "cf_hearts",
+   "kind": "confetti",
+   "name": "قلوب",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "cf_sparks",
+   "kind": "confetti",
+   "name": "لمعات",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bb_sky",
+   "kind": "bubble",
+   "name": "سماوية",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bb_rose",
+   "kind": "bubble",
+   "name": "وردية",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bb_mint",
+   "kind": "bubble",
+   "name": "نعناعية",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bb_royal",
+   "kind": "bubble",
+   "name": "ملكية",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bb_gold",
+   "kind": "bubble",
+   "name": "ذهبية",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bb_night",
+   "kind": "bubble",
+   "name": "فضية",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "pb_night",
+   "kind": "pbg",
+   "name": "ليل",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "pb_sunset",
+   "kind": "pbg",
+   "name": "غروب",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "pb_forest",
+   "kind": "pbg",
+   "name": "غابة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "pb_ocean",
+   "kind": "pbg",
+   "name": "محيط",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "pb_royal",
+   "kind": "pbg",
+   "name": "ملكي",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "en_gold",
+   "kind": "entrance",
+   "name": "ذهبي",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "en_royal",
+   "kind": "entrance",
+   "name": "ملكي",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "en_stars",
+   "kind": "entrance",
+   "name": "نجوم",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "en_wings",
+   "kind": "entrance",
+   "name": "أجنحة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "en_fire",
+   "kind": "entrance",
+   "name": "ناري",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "en_neon",
+   "kind": "entrance",
+   "name": "نيون",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "en_galaxy",
+   "kind": "entrance",
+   "name": "مجرّة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bd_heart",
+   "kind": "badge",
+   "name": "قلب",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bd_star",
+   "kind": "badge",
+   "name": "نجمة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bd_moon",
+   "kind": "badge",
+   "name": "هلال",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bd_flower",
+   "kind": "badge",
+   "name": "وردة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bd_note",
+   "kind": "badge",
+   "name": "نغمة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "bd_fire",
+   "kind": "badge",
+   "name": "شعلة",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "pack_silver",
+   "kind": "pack",
+   "name": "حزمة فضية",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "pack_gold",
+   "kind": "pack",
+   "name": "حزمة ذهبية",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  },
+  {
+   "code": "pack_diamond",
+   "kind": "pack",
+   "name": "حزمة ماسية",
+   "price": 0,
+   "free": true,
+   "freeRank": 1,
+   "until": 0
+  }
+ ],
+ "titleColors": [
+  "#000000",
+  "#b91c1c",
+  "#c2410c",
+  "#15803d",
+  "#1d4ed8",
+  "#7e22ce",
+  "#be185d"
+ ],
+ "tiers": {
+  "plus": 5,
+  "premium": 10,
+  "vip": 15
+ }
+}
