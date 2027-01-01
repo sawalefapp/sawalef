@@ -124,9 +124,9 @@ function attach(io, ctx) {
       const id = Number(roomId || 0);
       const room = store.roomById(id);
       if (!room) return fail(cb, 'room_not_found');
-      store.clearRoom(id);
+      const res = store.clearRoom(id);
       io.to('room:' + id).emit('room:cleared', { roomId: id, by: u.name });
-      return reply(cb, { roomId: id, cleared: true });
+      return reply(cb, { roomId: id, cleared: true, removed: res.removed, media: res.media });
     });
 
     socket.on('typing', ({ roomId } = {}) => {

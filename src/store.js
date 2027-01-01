@@ -308,8 +308,17 @@ const store = {
   },
   clearRoom(roomId) {
     touchDirty();
-    db.prepare("UPDATE messages SET deleted = 1, text = '', media = '' WHERE room_id = ?").run(roomId);
-    return true;
+    // حذف حقيقي: الصفوف تتشال من الداتا، وميديا الرسايل تتمسح من القرص
+    const rows = db.prepare('SELECT media FROM messages WHERE room_id = ?').all(roomId);
+    const media = rows.map((r) => r.media).filter((m) => m && m.startsWith('/media/uploads/'));
+    const info = db.prepare('DELETE FROM messages WHERE room_id = ?').run(roomId);
+    for (const m of media) {
+      try {
+        const f = require('node:path').join(__dirname, '..', 'public', m.replace(/^\//, ''));
+        if (require('node:fs').existsSync(f)) require('node:fs').unlinkSync(f);
+      } catch { /* الملف مش موجود */ }
+    }
+    return { removed: Number(info.changes || 0), media: media.length };
   },
   removeMessage(id, byUser) {
     touchDirty();
