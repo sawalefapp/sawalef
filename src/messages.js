@@ -42,8 +42,24 @@ module.exports = {
     if (!body) return s.error('empty', 'الرسالة فاضية.');
     if (Array.from(raw).length > this.maxLen) return s.error('too_long', `الحد الأقصى ${this.maxLen} حرف.`);
 
+    // رد مرتبط: لازم الرسالة الأصلية تكون في نفس الغرفة ولسه موجودة.
+    let reply = null;
+    const replyId = Number(msg.replyTo || 0);
+    if (replyId) {
+      const parent = this.store.getMessage(replyId);
+      if (parent && parent.room_id === room.id && !parent.deleted_at) {
+        reply = {
+          id: parent.id,
+          nick: parent.nickname,
+          body: String(parent.body || '').replace(/\s+/g, ' ').slice(0, 120),
+        };
+      }
+    }
     const message = this.store.addMessage({
       room_id: room.id, identity_id: s.uid, nickname: s.nick, body,
+      reply_to: reply ? reply.id : null,
+      reply_nick: reply ? reply.nick : '',
+      reply_body: reply ? reply.body : '',
     });
     this.broadcastRoom(room.id, 'msg', { room: room.id, message });
     this.bus.emit('message', message, s, room);
