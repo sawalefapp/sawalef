@@ -8,6 +8,7 @@ const { handleApi, currentUser, send } = require('./src/api');
 const { store, publicUser, snapshot, restore, isEmpty, takeDirty } = require('./src/store');
 const d1 = require('./src/d1');
 const { attach } = require('./src/rt');
+const { handleAdmin } = require('./src/admin');
 const { SITE } = require('./src/config');
 
 const PORT = Number(process.env.PORT || 3000);
@@ -67,8 +68,7 @@ const ctx = {
     return { base: '/media/emoticon/', files };
   },
   admin(req, res, url, user) {
-    // المرحلة الجاية: أقسام لوحة التحكم كاملة. دلوقتي بيرد بأشكال فاضية صحيحة.
-    return send(res, 200, { data: {}, user: publicUser(user), path: url.pathname });
+    return handleAdmin(req, res, url, user, ctx);
   },
   upload(req, res) {
     return send(res, 415, { error: 'bad_file' });
@@ -163,7 +163,21 @@ async function bootPersistence() {
   });
 }
 
+function ensureAdmin() {
+  const user = process.env.ADMIN_USERNAME;
+  const pass = process.env.ADMIN_PASSWORD;
+  if (!user || !pass) return;
+  const existing = store.userByName(user);
+  if (existing) {
+    if (existing.rank < 100) store.raw().prepare('UPDATE users SET rank = 100, rank_key = ? WHERE id = ?').run('owner', existing.id);
+    return;
+  }
+  const created = store.createUser({ name: user, password: pass, gender: 1, isGuest: false, rank: 100 });
+  console.log(`admin: created bootstrap account "${created.name}" (rank 100)`);
+}
+
 server.listen(PORT, () => {
+  ensureAdmin();
   console.log(`sawalef v2 listening on ${PORT} · site="${SITE.title}" · ${JSON.stringify(store.counts())}`);
   bootPersistence().catch((err) => console.error('persistence boot failed:', err && err.message));
 });

@@ -147,7 +147,14 @@ function publicUser(row) {
     badge: null,
     entrance: null,
     confetti: null,
-    can: isGuest ? {} : { useWallet: true, sendGold: false, clear: row.rank >= 100 },
+    can: {
+      admin: row.rank >= 70,
+      useWallet: !isGuest,
+      sendGold: row.rank >= 30,
+      clear: row.rank >= 100,
+      ban: row.rank >= 70,
+      mute: row.rank >= 30,
+    },
   };
 }
 
@@ -271,6 +278,8 @@ const store = {
       .map((n) => ({ id: n.id, kind: n.kind, text: n.text, ts: n.ts, seen: !!n.seen }));
   },
 
+  raw() { return db; },
+
   counts() {
     return {
       users: db.prepare('SELECT COUNT(*) AS n FROM users WHERE is_guest = 0').get().n,
@@ -322,6 +331,8 @@ function restore(snap) {
   return true;
 }
 
+const raw = () => db;
+
 const takeDirty = () => { const d = _dirty; _dirty = false; return d; };
 
-module.exports = { store, publicUser, rankKeyFor, hash, snapshot, restore, isEmpty, takeDirty };
+module.exports = { store, publicUser, rankKeyFor, hash, snapshot, restore, isEmpty, takeDirty, raw };
