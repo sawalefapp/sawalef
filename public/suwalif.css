@@ -116,3 +116,14 @@
 
 /* التوست نصه قصير، فبنحدد عيلته صراحةً عشان الإيموجي يترسم من خطنا. */
 .toast{font-family:"Suwalif Emoji","Noto Sans Arabic",Tahoma,sans-serif}
+
+/* أسماء الأعضاء: سطر واحد بـellipsis بدل التكسير حرف حرف على 390. */
+.mname, .z8wq span, .z1cq b, .uname, [class*="uname"], .vb-name, .urow b, .shx-home .zgeq b {
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: keep-all;
+  letter-spacing: normal;
+  min-width: 0;
+}
+.mname { max-width: 100%; display: inline-block; vertical-align: bottom; }
