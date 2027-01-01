@@ -160,3 +160,7 @@
    .mline1 في الأصل flex + space-between، فالطفل التالت (mright) بيبعد الرتبة عن الاسم. */
 .mline1:has(> .sw-rank) { justify-content: flex-start !important; }
 .mline1:has(> .sw-rank) > .mright { margin-inline-start: auto !important; margin-left: auto !important; }
+/* أيقونة الرتبة في قائمة الأعضاء: تبقى بين الأفاتار والاسم */
+.zinq > .utip, .uitem > .utip { order: 0 !important; margin: 0 3px !important; }
+.zinq > .uava, .uitem > .uava { order: -1 !important; }
+.zinq > .utext, .uitem > .utext { order: 1 !important; }
