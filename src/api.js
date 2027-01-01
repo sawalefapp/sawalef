@@ -285,6 +285,22 @@ async function handleApi(req, res, url, ctx) {
       gifts: [],
     });
   }
+  // إطارات/لوكس البروفايل — نفس كتالوج المرجع (/api/shop/looks)
+  if (p === '/api/shop/looks') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    let looks = [];
+    try { looks = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'data', 'looks.json'), 'utf8')).looks || []; } catch { /* */ }
+    const current = store.getSetting('look:' + u.id, '') || '';
+    if (method === 'POST') {
+      const body = await readJson(req);
+      const code = String(body.code || body.look || '');
+      if (code && !looks.some((l) => l.code === code)) return send(res, 400, { error: 'bad_look' });
+      store.setSetting('look:' + u.id, code);
+      return send(res, 200, { ok: true, current: code, looks: looks.map((l) => ({ ...l, allowed: true })), owned: [] });
+    }
+    return send(res, 200, { current, looks: looks.map((l) => ({ ...l, allowed: true })), owned: [] });
+  }
   if (p === '/api/wallet/send' && method === 'POST') {
     const u = currentUser(req);
     if (!u) return send(res, 401, { error: 'unauthorized' });

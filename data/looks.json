@@ -1,0 +1,68 @@
+{
+ "looks": [
+  {
+   "code": "look_sunset",
+   "name": "غروب"
+  },
+  {
+   "code": "look_gold",
+   "name": "ذهبية"
+  },
+  {
+   "code": "look_neon",
+   "name": "نيون"
+  },
+  {
+   "code": "look_flame",
+   "name": "لهب"
+  },
+  {
+   "code": "look_ice",
+   "name": "جليد"
+  },
+  {
+   "code": "look_royal",
+   "name": "ملكية"
+  },
+  {
+   "code": "look_hearts",
+   "name": "قلوب"
+  },
+  {
+   "code": "look_leaves",
+   "name": "أوراق"
+  },
+  {
+   "code": "look_rainbow",
+   "name": "قوس قزح"
+  },
+  {
+   "code": "look_energy",
+   "name": "طاقة"
+  },
+  {
+   "code": "look_aurora",
+   "name": "شفق"
+  },
+  {
+   "code": "look_emerald",
+   "name": "زمرّد"
+  },
+  {
+   "code": "look_platinum",
+   "name": "بلاتين"
+  },
+  {
+   "code": "look_stars",
+   "name": "نجوم"
+  },
+  {
+   "code": "look_galaxy",
+   "name": "مجرة"
+  },
+  {
+   "code": "look_diamond",
+   "name": "ماسة"
+  }
+ ]
+}
