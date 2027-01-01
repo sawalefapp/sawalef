@@ -122,6 +122,11 @@ async function handleApi(req, res, url, ctx) {
   }
 
   // ---------- الملف والإعدادات (أشكال مبسطة في المرحلة الأولى) ----------
+  if (p === '/api/profile/avatars') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    return send(res, 200, { gallery: [], mine: [], current: u.avatar || '' });
+  }
   if (p === '/api/profile' || p.startsWith('/api/profile/')) {
     const u = currentUser(req);
     if (!u) return send(res, 401, { error: 'unauthorized' });
@@ -167,7 +172,7 @@ async function handleApi(req, res, url, ctx) {
   if (p === '/api/wallet/send' || p === '/api/membership/upgrade' || p === '/api/contact') {
     return send(res, 200, { ok: true });
   }
-  if (p === '/api/radio') return send(res, 200, { stations: [] });
+  if (p === '/api/radio') return send(res, 200, { streams: [] });
   if (p === '/api/youtube/search') return send(res, 400, { error: 'youtube_off' });
 
   // ---------- لوحة التحكم ----------

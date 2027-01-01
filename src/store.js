@@ -155,10 +155,10 @@ const store = {
   createUser({ name, password, gender = 1, isGuest = true, rank }) {
     const ts = now();
     const r = rank === undefined ? (isGuest ? 0 : 1) : rank;
-    const info = db.prepare(`INSERT INTO users (name,name_lower,password_hash,gender,rank,rank_key,is_guest,created_at,last_seen)
-      VALUES (?,?,?,?,?,?,?,?,?)`)
+    const info = db.prepare(`INSERT INTO users (name,name_lower,password_hash,gender,rank,rank_key,is_guest,avatar,created_at,last_seen)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`)
       .run(name, name.toLowerCase(), password ? hash(password) : null, gender, r,
-        rankKeyFor(r, isGuest), isGuest ? 1 : 0, ts, ts);
+        rankKeyFor(r, isGuest), isGuest ? 1 : 0, '/codely-avatar.svg', ts, ts);
     return db.prepare('SELECT * FROM users WHERE id = ?').get(Number(info.lastInsertRowid));
   },
 
@@ -232,7 +232,8 @@ const store = {
       if (r) reply = { id: r.id, name: ru ? ru.name : '', text: r.text };
     }
     return {
-      id: m.id, roomId: m.room_id, kind: m.kind, text: m.text, ts: m.ts,
+      id: m.id, roomId: m.room_id, kind: m.kind, text: m.text,
+      ts: m.ts, date: Math.floor(m.ts / 1000),
       media: m.media || '', reply, user: publicUser(u),
     };
   },
