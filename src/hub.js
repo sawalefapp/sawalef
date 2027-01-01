@@ -464,6 +464,16 @@ function clientIp(req) {
   return (req.socket && req.socket.remoteAddress) || '';
 }
 
+// إشعار دائم: بيتحفظ في الداتابيز وبيتبعت للحظات لو صاحبه متصل.
+Hub.prototype.notify = function notify(uid, { kind = 'info', text = '', room = null } = {}) {
+  if (!uid || !text) return null;
+  const id = this.store.addNotification({ identity_id: uid, kind, text, room_id: room });
+  const unread = this.store.countUnreadNotifs(uid);
+  const sessions = this.byUid.get(uid);
+  if (sessions) for (const conn of sessions) conn.send('notif', { id, kind, text, room, ts: now(), unread });
+  return id;
+};
+
 Object.assign(Hub.prototype, Rooms, Messages, Moderation, Admin, Auth);
 
 module.exports = { Hub, Session, PALETTE, GENDERS, publicIdentity, clientIp, rank, cleanText };
