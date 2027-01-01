@@ -266,7 +266,14 @@
   }
 
   function helloAccount() { send({ type: 'hello', mode: 'account' }); }
-  function helloGuest() { if (S.guest) send({ type: 'hello', mode: 'guest', ...S.guest }); }
+  function helloGuest() {
+    // زائر جديد من غير اسم: بنولّد اسم مؤقت زي موقع المرجع بدل ما نوقفه على شاشة الاسم
+    if (!S.guest) S.guest = { nickname: '', gender: 'x', color: (S.colors && S.colors[0]) || '#6c8cff' };
+    if (!String(S.guest.nickname || '').trim()) {
+      S.guest.nickname = 'ضيف' + String(1000 + Math.floor(Math.random() * 9000));
+    }
+    send({ type: 'hello', mode: 'guest', ...S.guest });
+  }
 
   // صفحة المرجع مش بتحمّل style.css بتاعنا، فحاويات النوافذ محتاجة ستايل هنا.
   (function ensureOverlayCss() {
