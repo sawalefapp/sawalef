@@ -69,6 +69,108 @@
   window.addEventListener('resize', scheduleAlign);
   window.addEventListener('load', () => setTimeout(alignAll, 300));
 
+
+  // ---------- إطارات الأعضاء (look_*) في كل مكان ----------
+  // الواجهة الأصلية بتحط الإطار على صف الرسالة بس. هنا بنطبّقه كمان على
+  // قائمة الأعضاء/المتصلين، ومربع الكتابة، وقائمة الحساب، وأي صورة عضو.
+  const framesByName = new Map(); // اسم العضو -> كود الإطار
+  let myFrame = '';
+  const roomId = () => { const m = /\/room\/(\d+)/.exec(location.pathname || ''); return m ? Number(m[1]) : 0; };
+
+  function frameOf(name) {
+    const n = (name || '').trim();
+    if (!n) return '';
+    return framesByName.get(n) || '';
+  }
+
+  // لُف الصورة في span.fr لو مش ملفوفة، أو ضيف الكلاس على الأب لو الصورة هي ابنه الوحيد
+  function dressAvatar(img, code) {
+    if (!img || !code || !img.parentElement) return;
+    const parent = img.parentElement;
+    if (parent.classList.contains('fr')) {
+      if (!parent.classList.contains(code)) {
+        [...parent.classList].filter((c) => c.indexOf('look_') === 0 || c.indexOf('frame_') === 0).forEach((c) => parent.classList.remove(c));
+        parent.classList.add(code);
+      }
+      return;
+    }
+    if (img.dataset.swFrame === code) return;
+    const onlyChild = parent.children.length === 1 && parent.firstElementChild === img;
+    if (onlyChild && parent.tagName !== 'BUTTON' || (onlyChild && parent.tagName === 'BUTTON' && parent.classList.contains('z1lq'))) {
+      parent.classList.add('fr', code);
+      img.dataset.swFrame = code;
+      return;
+    }
+    const wrap = document.createElement('span');
+    wrap.className = 'fr ' + code;
+    wrap.style.display = 'inline-flex';
+    wrap.style.alignItems = 'center';
+    wrap.style.justifyContent = 'center';
+    wrap.style.borderRadius = '50%';
+    wrap.style.flex = 'none';
+    parent.insertBefore(wrap, img);
+    wrap.appendChild(img);
+    img.dataset.swFrame = code;
+  }
+
+  function memberName(row) {
+    const el = row.querySelector('.z1oq bdi, .z1oq, .uname, .mname bdi, .mname');
+    return el ? (el.textContent || '').trim() : '';
+  }
+
+  function applyFrames() {
+    // صف الرسالة
+    document.querySelectorAll('.msg').forEach((row) => {
+      const name = memberName(row);
+      const code = frameOf(name);
+      const ava = row.querySelector('.mava');
+      if (code && ava && !ava.classList.contains('fr')) { ava.classList.add('fr', code); }
+    });
+    // قائمة الأعضاء / المتصلين
+    document.querySelectorAll('.z1wq').forEach((row) => {
+      const code = frameOf(memberName(row));
+      const img = row.querySelector('img.z1sq');
+      if (code && img) dressAvatar(img, code);
+    });
+    // مربع الكتابة (صورتي)
+    if (myFrame) {
+      document.querySelectorAll('.z4kq').forEach((box) => {
+        const img = box.querySelector('img');
+        if (!img) return;
+        if (box.classList.contains('fr')) {
+          if (!box.classList.contains(myFrame)) { [...box.classList].filter((c) => c.indexOf('look_') === 0).forEach((c) => box.classList.remove(c)); box.classList.add(myFrame); }
+        } else box.classList.add('fr', myFrame);
+      });
+      // قائمة الحساب فوق
+      document.querySelectorAll('.z1lq').forEach((btn) => {
+        if (!btn.querySelector('img')) return;
+        if (!btn.classList.contains('fr')) btn.classList.add('fr', myFrame);
+      });
+    }
+  }
+
+  async function loadFrames() {
+    const id = roomId();
+    try {
+      const me = await fetch('/api/me', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null));
+      myFrame = (me && me.user && me.user.frame) || '';
+    } catch { /* */ }
+    if (!id) { applyFrames(); return; }
+    try {
+      const r = await fetch('/api/rooms/' + id + '/users', { credentials: 'include' });
+      if (r.ok) {
+        const j = await r.json();
+        framesByName.clear();
+        (j.users || []).forEach((u) => { if (u && u.name) framesByName.set(String(u.name).trim(), u.frame || ''); });
+      }
+    } catch { /* */ }
+    applyFrames();
+  }
+  let frameTimer = null;
+  const scheduleFrames = () => { clearTimeout(frameTimer); frameTimer = setTimeout(applyFrames, 80); };
+  window.addEventListener('load', () => { loadFrames(); setTimeout(loadFrames, 2500); });
+  setInterval(loadFrames, 20000);
+
   function sweep(root) {
     const doc = root || document;
     doc.querySelectorAll('.msg').forEach(fixRow);
@@ -79,12 +181,14 @@
   const start = () => {
     sweep(document);
     setTimeout(alignAll, 400);
+    loadFrames();
     const obs = new MutationObserver((list) => {
       for (const m of list) for (const n of m.addedNodes) {
         if (n.nodeType !== 1) continue;
         sweep(n);
       }
       scheduleAlign();
+      scheduleFrames();
     });
     obs.observe(document.body, { childList: true, subtree: true });
   };

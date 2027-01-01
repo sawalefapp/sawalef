@@ -72,6 +72,10 @@ async function handleApi(req, res, url, ctx) {
   if (p === '/api/gate') return send(res, 200, { company: true, members: ctx.onlineSample() });
   if (p === '/api/fort/status') return send(res, 200, { blocked: false });
   if (p === '/api/rooms') return send(res, 200, { rooms: ctx.roomsWithOnline() });
+  if (/^\/api\/rooms\/\d+\/users$/.test(p)) {
+    const id = Number(p.split('/')[3]);
+    return send(res, 200, { users: (ctx.presence && ctx.presence.roomUsers(id)) || [] });
+  }
   if (p === '/api/page/' + p.split('/api/page/')[1]) {
     const key = p.split('/api/page/')[1];
     return send(res, 200, PAGES[key] || { title: key, body: '' });
