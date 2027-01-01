@@ -1,0 +1,979 @@
+/* ==========================================================================
+   سوالف — ورقة أنماط قوالب منصة الشات
+   مكتوبة من الصفر على كلاساتنا (container-map.md).
+   مصدر الأرقام الوحيد: values-table.md (القيمة الكسبانة) + مستطيلات
+   container-map.md عند غياب القيمة من الجدول، والصورة حكم عند تعارض
+   القيمة المُعلنة مع البكسلات المرسومة. كل قيمة جنبها مصدرها.
+   ما لم يوجد في الجدول لم يُخترع: انظر قسم «نواقص» في آخر الملف.
+   نسخة 2: تصحيحات مقيسة من المرجع نفسه (computed style) معلّمة
+   بتعليق measured جنب كل قيمة مصحّحة، ولا تغيير غيرها.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   :root — متغيرات لكل لون ومسافة واستدارة وظل ومقاس خط مكرر
+   -------------------------------------------------------------------------- */
+:root {
+  /* measured: font-family على كل الأدوار الـ18 — عائلة واحدة،
+     ولا طلب خط خارجي في الورقة */
+  --font-ui: Tahoma, "Noto Sans Arabic", Arial, sans-serif; /* measured: font-family على كل الأدوار */
+
+  /* مقاسات الخطوط — من جدول الخطوط (computed) */
+  --fs-base: 16px;        /* fonts table: أغلب الأدوار */
+  --fs-msg: 13px;         /* fonts table: row text */
+  --lh-msg: 19.5px;       /* fonts table: row text */
+  --fs-member: 13px;      /* sheet1 r172 + container-map #19 */
+  --fs-promo-cta: 14px;   /* sheet1 r58 */
+  --fs-input: 16px;       /* sheet1 r204 */
+  --lh-input: 26px;       /* sheet1 r204 */
+  --fs-tile: 10px;        /* sheet1 r64 */
+
+  /* الألوان والتدرجات */
+  --topbar-bg: linear-gradient(rgb(254, 254, 255), rgb(233, 235, 247)); /* sheet1 r240 */
+  --topbar-border: rgb(199, 200, 201);                                   /* sheet1 r211 */
+  --strip-bg: linear-gradient(rgb(229, 235, 240), rgb(251, 252, 253));   /* sheet1 r213 */
+  --strip-border: rgb(162, 180, 199);                                    /* sheet1 r213 */
+  --strip-color: rgb(28, 47, 77);                                        /* sheet1 r126 */
+  --promo-border: rgb(162, 180, 199);                                    /* sheet1 r221 */
+  --promo-color: rgb(35, 56, 79);                                        /* sheet1 r221 */
+  --promo-cta-bg: linear-gradient(90deg, rgb(229, 86, 20), rgb(236, 72, 153)); /* measured: background على promo cta */
+  --msg-list-border: rgb(160, 179, 195);                                 /* sheet1 r296 */
+  --scrollbar-thumb: rgb(145, 171, 198);                                 /* sheet1 r220 */
+  --scrollbar-track: rgb(242, 242, 242);                                 /* sheet1 r220 */
+  --tile-bg: rgb(255, 236, 205);                                         /* sheet1 r140 */
+  --tile-color: rgb(197, 106, 8);                                        /* sheet1 r140 */
+  --msg-text-color: rgb(138, 52, 19);                                    /* container-map #13 */
+  --msg-name-color: rgb(27, 87, 201);                                    /* container-map #13 */
+  --me-card-bg: rgb(238, 243, 248);                                      /* sheet1 r292 */
+  --me-card-border: rgb(195, 207, 219);                                  /* sheet1 r256 */
+  --search-bg: rgb(255, 255, 255);                                       /* sheet1 r164 */
+  --search-border: rgb(227, 233, 239);                                   /* sheet1 r261 */
+  --member-bg: rgb(228, 235, 240);                                       /* sheet1 r266 */
+  --member-bg-hover: rgb(171, 200, 220);                                 /* sheet1 r267 */
+  --member-color: rgb(51, 51, 51);                                       /* sheet1 r302 */
+  --tool-color: rgb(63, 115, 184);                                       /* sheet1 r145 */
+  --tool-bg-hover: rgba(255, 255, 255, 0.75);                            /* sheet1 r146 */
+  --footer-bg: linear-gradient(rgb(219, 230, 236), rgb(238, 244, 246));  /* sheet1 r287 */
+  --footer-border: rgb(133, 147, 160);                                   /* sheet1 r272 */
+
+  /* الاستدارات */
+  --radius-sm: 4px;       /* sheet1 r140 / r292 / r294 / r145 */
+  --radius-strip: 5px;    /* sheet1 r125 */
+  --radius-pill: 17px;    /* sheet1 r58 */
+
+  /* الظلال */
+  --panel-drawer-shadow: rgba(20, 40, 75, 0.35) -8px 0px 22px; /* sheet1 r190 */
+
+  /* المقاسات البنيوية من مستطيلات container-map */
+  --panel-w: 238px;       /* sheet1 r149 */
+  --page-gap: 7px;        /* container-map: #10 ينتهي 1180 و#15 يبدأ 1187؛ #2 ينتهي 47 و#5 يبدأ 54 */
+}
+
+/* إعادة ضبط بنيوية دنيا (ليست قيم تصميم؛ انظر النواقص ٢٣) */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+
+/* --------------------------------------------------------------------------
+   ١) #app — جذر التطبيق (container-map #1)
+   لا قسم له في الجدول؛ التخطيط مشتق من مستطيلات الخريطة:
+   عمود رسائل مرن + عمود لوحة 238px، والتذييل والكتابة تحت عمود الرسائل.
+   -------------------------------------------------------------------------- */
+#app {
+  direction: rtl;
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);   /* fonts table: base roles 16px */
+  font-weight: 400;            /* fonts table: base roles */
+  line-height: normal;         /* fonts table: base roles */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--panel-w); /* container-map #10/#15 */
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+  column-gap: var(--page-gap);  /* container-map #10/#15 */
+  height: 100dvh;
+  padding-inline: 15px;         /* container-map #20/#21: x=15 */
+}
+
+/* --------------------------------------------------------------------------
+   ٢) .topbar — الشريط العلوي (container-map #2 / topbar)
+   -------------------------------------------------------------------------- */
+.topbar {
+  grid-column: 1 / -1;
+  display: flex;                /* sheet1 r101 */
+  align-items: center;          /* sheet1 r101 */
+  flex: 0 0 auto;               /* sheet1 r101 */
+  gap: 12px;                    /* sheet1 r101 */
+  height: 47px;                 /* sheet1 r240 */
+  padding: 0px 8px 0px 12px;    /* sheet1 r101 — فيزيائي كما في الجدول؛ انظر النواقص ٢٤ */
+  background: var(--topbar-bg); /* sheet1 r240 */
+  border-bottom: 1px solid var(--topbar-border); /* sheet1 r211 */
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);    /* fonts table: topbar 16px */
+  font-weight: 400;             /* fonts table: topbar */
+  line-height: normal;          /* fonts table: topbar */
+}
+
+/* --------------------------------------------------------------------------
+   ٣) .brand-l — العلامة + الاسم (container-map #3 / brand)
+   -------------------------------------------------------------------------- */
+.brand-l {
+  display: flex;          /* sheet1 r102 */
+  align-items: center;    /* sheet1 r102 */
+  gap: 8px;               /* sheet1 r102 */
+  min-width: 0px;         /* sheet1 r102 */
+  font-family: var(--font-ui);
+  font-size: var(--fs-base); /* fonts table: brand 16px */
+  font-weight: 400;          /* fonts table: brand — الصورة أثقل؛ النواقص ٤ */
+  line-height: normal;       /* fonts table: brand */
+}
+.brand-l .logo {
+  width: 38px;            /* container-map #3: صورة 38×38 */
+  height: 38px;           /* container-map #3 */
+  flex: 0 0 auto;
+}
+/* .brand-l b: لا قيم خط خاصة في الجدول — يرث .brand-l (النواقص ٤) */
+
+/* --------------------------------------------------------------------------
+   ٤) .tb-icons / .tb-sq — صف أيقونات الشريط (container-map #4 / topbar nav)
+   -------------------------------------------------------------------------- */
+.tb-icons {
+  display: flex;                 /* sheet1 r105 */
+  flex: 0 0 auto;                /* sheet1 r105 */
+  gap: 4px;                      /* sheet1 r241 */
+  margin-inline-start: auto;     /* sheet1 r105 (margin-left:auto منقولة منطقيًا) */
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);     /* fonts table: topbar nav 16px */
+  font-weight: 400;              /* fonts table: topbar nav */
+  line-height: normal;           /* fonts table: topbar nav */
+}
+.tb-sq {
+  width: 34px;                   /* container-map #4: أزرار 34×30 */
+  height: 30px;                  /* container-map #4 */
+  flex: 0 0 auto;
+  background: linear-gradient(rgb(253, 254, 255), rgb(245, 249, 253) 40%, rgb(217, 230, 243)); /* measured: background على tb-sq */
+  border: 1px solid rgb(171, 193, 219); /* measured: border على tb-sq */
+  border-radius: 6px;            /* measured: border-radius على tb-sq */
+  color: rgb(64, 137, 208);      /* measured: color على tb-sq */
+  box-shadow: rgba(90, 110, 150, 0.25) 0px 1px 1px 0px; /* measured: box-shadow على tb-sq */
+  /* حالة hover: غير موجودة (النواقص ٥) */
+}
+
+/* --------------------------------------------------------------------------
+   ٥) .room-strip / .room-tabs / .room-tab — شريط تبويبات الغرف
+      (container-map #5 / room strip)
+   تنبيه: القيمة الكسبانة display:none في الجدول، لكن الصورة والخريطة
+   يرسمان الشريط ظاهرًا بارتفاع 28 — الصورة حكم (النواقص ٢).
+   -------------------------------------------------------------------------- */
+.room-strip {
+  grid-column: 1;
+  margin-block-start: var(--page-gap); /* container-map #2/#5: 47 ← 54 */
+  display: flex;                       /* الصورة + container-map #5 (الجدول: none، r124) */
+  align-items: center;                 /* sheet1 r125 */
+  flex: 0 0 auto;                      /* sheet1 r125 */
+  gap: 3px;                            /* sheet1 r123 */
+  height: 28px;                        /* sheet1 r126 */
+  min-width: 0px;                      /* sheet1 r123 */
+  overflow-x: auto;                    /* sheet1 r123 */
+  scrollbar-width: none;               /* sheet1 r123 */
+  background: var(--strip-bg);         /* sheet1 r213 */
+  color: var(--strip-color);           /* sheet1 r126 */
+  border-width: 1px 1px 0px;           /* sheet1 r125 */
+  border-style: solid solid none;      /* sheet1 r125 */
+  border-color: var(--strip-border);   /* sheet1 r213 */
+  border-radius: var(--radius-strip) var(--radius-strip) 0px 0px; /* sheet1 r125 */
+  border-image: none;                  /* sheet1 r125 */
+  box-shadow: none;                    /* sheet1 r213 */
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);           /* fonts table: room strip 16px */
+  font-weight: 400;                    /* fonts table: room strip */
+  line-height: normal;                 /* fonts table: room strip */
+}
+.room-tabs {
+  display: flex;
+  align-items: center;  /* sheet1 r125 */
+  gap: 3px;             /* sheet1 r123 */
+  min-width: 0px;       /* sheet1 r123 */
+}
+.room-tab {
+  /* حشو/خلفية/لون التاب النشط وغير النشط: غير موجودة (النواقص ٦) */
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  white-space: nowrap;  /* container-map #5: شريط قابل للتمرير أفقيًا */
+}
+
+/* --------------------------------------------------------------------------
+   ٦) .promo-bar — شريط الدعوة (container-map #6 / promo bar)
+   -------------------------------------------------------------------------- */
+.promo-bar {
+  grid-column: 1;
+  display: flex;                 /* sheet1 r21 */
+  align-items: center;           /* sheet1 r21 */
+  flex: 0 0 auto;                /* sheet1 r21 */
+  gap: 10px;                     /* sheet1 r21 */
+  height: 54px;                  /* measured: height على promo bar */
+  min-height: 52px;              /* sheet1 r98 */
+  padding: 0px 10px;             /* sheet1 r21 */
+  position: relative;            /* sheet1 r304 */
+  overflow: hidden;              /* sheet1 r304 */
+  background: linear-gradient(rgb(219, 230, 235), rgb(253, 254, 254)); /* measured: background على promo bar */
+  backdrop-filter: none;         /* sheet1 r304 */
+  border: 0px;                   /* sheet1 r98 */
+  border-bottom: 1px solid var(--promo-border); /* sheet1 r221 */
+  border-radius: 0px;            /* sheet1 r98 */
+  box-shadow: none;              /* sheet1 r98 */
+  box-sizing: border-box;        /* sheet1 r98 */
+  color: var(--promo-color);     /* sheet1 r221 */
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);     /* fonts table: promo bar 16px */
+  font-weight: 400;              /* fonts table: promo bar */
+  line-height: normal;           /* fonts table: promo bar */
+  /* direction:ltr وmargin-right بمتغير عرض جانبي وwidth:100%!important
+     في الجدول (r21/r23/r221) لم تُنقل: اتجاهنا rtl والتخطيط شبكي
+     (النواقص ٢٤) */
+}
+
+/* --------------------------------------------------------------------------
+   ٧) .promo-mic — الزر الدائري في أول الشريط (container-map #7)
+   -------------------------------------------------------------------------- */
+.promo-mic {
+  width: 34px;            /* container-map #7: 34×34 */
+  height: 34px;           /* container-map #7 */
+  border-radius: 50%;     /* measured: border-radius على promo-mic */
+  flex: 0 0 auto;
+  background: linear-gradient(135deg, rgb(229, 86, 20), rgb(229, 86, 20)); /* measured: background على promo-mic */
+  box-shadow: rgba(229, 86, 20, 0.35) 0px 3px 10px 0px; /* measured: box-shadow على promo-mic */
+  padding: 1px 6px;       /* measured: padding على promo-mic */
+}
+
+/* --------------------------------------------------------------------------
+   ٨) .promo-cta / .promo-text / .promo-ico — الكبسولة والنص
+      (container-map #8 / promo cta + promo text)
+   نسخة 2: التدرج والظل والاستدارة الموحّدة 17px مقيسة computed؛
+   الظل محسوب فعلًا ويخفيه overflow:hidden على .promo-bar.
+   -------------------------------------------------------------------------- */
+.promo-cta {
+  display: inline-flex;          /* sheet1 r55 */
+  align-items: center;           /* sheet1 r55 */
+  justify-content: center;       /* sheet1 r55 */
+  flex: 1 1 0%;                  /* sheet1 r55 */
+  gap: 6px;                      /* sheet1 r55 */
+  height: 34px;                  /* sheet1 r58 + container-map #8 */
+  border: 0px;                   /* sheet1 r55 */
+  border-radius: 17px;           /* measured: border-radius على promo cta (الأربع جوانب) */
+  box-shadow: rgba(236, 72, 153, 0.45) 0px 4px 14px 0px; /* measured: box-shadow على promo cta */
+  background: var(--promo-cta-bg); /* measured: background على promo cta */
+  color: rgb(255, 255, 255);     /* sheet1 r55 */
+  cursor: pointer;               /* sheet1 r55 */
+  overflow: hidden;              /* sheet1 r57 */
+  position: relative;            /* sheet1 r57 */
+  font-family: var(--font-ui);   /* measured: font-family على promo cta */
+  font-size: var(--fs-promo-cta); /* sheet1 r58 + fonts table: 14px */
+  font-weight: 900;               /* sheet1 r58 + fonts table */
+  line-height: normal;            /* fonts table: promo cta */
+}
+.promo-text {
+  /* الجدول: display:none (r24) لعنصر منفصل؛ عندنا النص داخل الكبسولة
+     فيظهر ويرث خطها (النواقص ٢) */
+  align-items: center;  /* sheet1 r22 */
+  gap: 8px;             /* sheet1 r22 */
+  min-width: 0px;       /* sheet1 r22 */
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+/* .promo-cta-ico: لا مقاس في الجدول ولا الخريطة (النواقص ٧) */
+
+/* --------------------------------------------------------------------------
+   ٩) .promo-live — شارة «بث مباشر» (container-map #9)
+   -------------------------------------------------------------------------- */
+.promo-live {
+  width: 55px;            /* container-map #9: 55×44 */
+  height: 44px;           /* container-map #9 */
+  flex: 0 0 auto;
+  font-family: var(--font-ui);
+  font-size: var(--fs-base); /* fonts table: promo bar 16px — نص الشارة أصغر في الصورة؛ النواقص ٧ */
+  font-weight: 400;          /* fonts table: promo bar */
+  line-height: normal;       /* fonts table: promo bar */
+  /* أيقونة 20×20 ونص 51×14 رمادي (container-map #9): درجة الرمادي
+     ومقاس خط النص غير موجودين (النواقص ٧) */
+}
+
+/* --------------------------------------------------------------------------
+   ١٠) #messages — عمود الرسايل (container-map #10 / message list)
+   -------------------------------------------------------------------------- */
+#messages {
+  grid-column: 1;
+  position: relative;            /* sheet1 r296 — مرجع كارت الترحيب المطلق */
+  z-index: 1;                    /* sheet1 r296 */
+  display: flex;                 /* sheet1 r155 */
+  flex-direction: column;        /* sheet1 r155 */
+  flex: 1 1 0%;                  /* sheet1 r168 */
+  min-height: 0px;               /* sheet1 r168 */
+  min-width: 0px;                /* sheet1 r111 */
+  overflow-y: auto;              /* sheet1 r168 */
+  padding: 6px 7px 0px;          /* sheet1 r254 */
+  background: none;              /* sheet1 r296 */
+  border: 1px solid rgb(157, 180, 210); /* sheet1 r168 */
+  border-color: var(--msg-list-border); /* sheet1 r296 (الكسبانة) */
+  scrollbar-width: thin;         /* sheet1 r168 */
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); /* sheet1 r220 */
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);     /* fonts table: message row 16px */
+  font-weight: 400;              /* fonts table: message row */
+  line-height: normal;           /* fonts table: message row */
+}
+
+/* --------------------------------------------------------------------------
+   ١١) .msg-row — صف رسالة (container-map #11 / message row)
+   الارتفاع المرسوم 28 بالضبط والصفوف تتكرر كل 28 (container-map #11).
+   -------------------------------------------------------------------------- */
+.msg-row {
+  display: flex;              /* sheet1 r80 — الخريطة ترسم صفًا واحدًا أفقيًا؛ النواقص ٨ */
+  align-items: flex-start;    /* sheet1 r80 */
+  flex-direction: row;        /* الصورة/container-map #11 (الجدول: column، r80) */
+  gap: 0px;                   /* sheet1 r80 */
+  width: 100%;                /* sheet1 r2 */
+  height: 28px;               /* container-map #11 */
+  margin: 0px;                /* sheet1 r72 */
+  padding-block: 4px;         /* sheet1 r80 */
+  padding-inline-start: 12px; /* sheet1 r80: 4px 12px 4px 56px منقولة منطقيًا */
+  padding-inline-end: 56px;   /* sheet1 r80 — انظر النواقص ٨ */
+  background: rgba(255, 253, 227, 0.86); /* measured: background على msg-row (الصف الأول من زوج متناوب) */
+  border: 0px;                /* sheet1 r80 */
+  box-shadow: none;           /* sheet1 r80 */
+  text-align: start;          /* sheet1 r80 (left) منقولة منطقيًا */
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);  /* fonts table: message row 16px */
+  font-weight: 400;           /* fonts table: message row */
+  line-height: normal;        /* fonts table: message row */
+  /* animation msgIn وcontent-visibility في الجدول (r2/r70) لم تُنقل:
+     أسماء keyframes غير موجودة في الجدول (النواقص ١٠) */
+}
+.msg-row:nth-child(even) {
+  background: rgba(248, 251, 251, 0.86); /* measured: background على msg-row (الصف الثاني من زوج متناوب) */
+}
+
+/* --------------------------------------------------------------------------
+   ١٢) .msg-av — بلاطة الصف (container-map #12 / row tile)
+   -------------------------------------------------------------------------- */
+.msg-av {
+  display: grid;              /* sheet1 r140 */
+  place-items: center;        /* sheet1 r140 */
+  align-items: center;        /* sheet1 r81 */
+  justify-content: center;    /* sheet1 r4 */
+  flex: 0 0 auto;             /* sheet1 r62 */
+  width: 20px;                /* container-map #12: مربع 20×20 (الجدول 18، r64) */
+  height: 20px;               /* container-map #12 (الجدول 18، r64) */
+  min-width: 18px;            /* sheet1 r64 */
+  margin: 0px;                /* sheet1 r62 */
+  background: var(--tile-bg); /* sheet1 r140 */
+  color: var(--tile-color);   /* sheet1 r140 */
+  border-radius: var(--radius-sm); /* sheet1 r140 */
+  box-shadow: none;           /* sheet1 r64 */
+  font-family: var(--font-ui);
+  font-size: var(--fs-tile);  /* sheet1 r64 */
+  font-weight: 700;           /* sheet1 r81 */
+  line-height: normal;        /* fonts table: لا سطر للبلاطة؛ النواقص ١١ */
+  /* margin-left:-4px في الجدول (r81) لم تُنقل لعدم وضوح مرجعها
+     في تخطيطنا (النواقص ٨)؛ الأيقونة داخلها 18×18 (container-map #12) */
+}
+
+/* --------------------------------------------------------------------------
+   ١٣) .msg-text / .msg-name / .msg-sep — نص الرسالة والاسم
+       (container-map #13 / row text)
+   مقياس الحروف هو الأهم: 13px / 700 / 19.5px (جدول الخطوط computed).
+   قسم row text في الجدول يقول 12.5px وline-height 1.45 (r66) —
+   تعارض موثّق في النواقص ١١، وكُتبت قيم جدول الخطوط.
+   -------------------------------------------------------------------------- */
+.msg-text {
+  display: flex;              /* sheet1 r5 */
+  flex-flow: wrap;            /* sheet1 r5 */
+  position: relative;         /* sheet1 r36 */
+  direction: rtl;             /* sheet1 r142 */
+  min-width: 0px;             /* sheet1 r65 */
+  margin: 0px;                /* sheet1 r65 */
+  padding: 0px;               /* sheet1 r65 */
+  padding-inline-start: 15px; /* sheet1 r5: padding-right:15px منقولة منطقيًا */
+  background: none;           /* sheet1 r141 */
+  border: 0px;                /* sheet1 r141 */
+  white-space: pre-line;      /* sheet1 r32 */
+  color: var(--msg-text-color); /* container-map #13 (الجدول: rgb(91,96,117) r66؛ النواقص ١١) */
+  font-family: var(--font-ui);
+  font-size: var(--fs-msg);   /* fonts table: row text 13px */
+  font-weight: 700;           /* sheet1 r66 + fonts table */
+  line-height: var(--lh-msg); /* fonts table: row text 19.5px */
+  /* border-radius:14px وborder-color في الجدول (r36/r43) بلا حد مرسوم
+     (border:0) فلم تُكتب؛ animation enIn بلا keyframes (النواقص ١٠) */
+}
+.msg-name {
+  color: var(--msg-name-color); /* container-map #13 */
+  font-family: inherit;
+  font-size: var(--fs-msg);     /* fonts table: row name 13px عندنا؛ الجدول 14px؛ النواقص ١١ */
+  font-weight: 700;             /* container-map #13: الاسم/النص 13px/700 */
+  line-height: var(--lh-msg);   /* fonts table: row text 19.5px */
+}
+/* .msg-sep: لا قيم في الجدول — يرث .msg-text (النواقص ١١) */
+
+/* --------------------------------------------------------------------------
+   ١٤) .welcome-row — كارت الترحيب (container-map #14 / welcome card)
+   بلا بوكس: لا خلفية ولا حد (ملاحظة صاحب المشروع ٣ + الصورة).
+   -------------------------------------------------------------------------- */
+.welcome-row {
+  position: absolute;         /* sheet1 r134 */
+  top: 10px;                  /* sheet1 r134 */
+  inset-inline-start: 5px;    /* container-map #14: ملتصق بـ5px من حد القائمة اليمين (الجدول right:26px r134؛ النواقص ١٢) */
+  z-index: 1;                 /* sheet1 r134 */
+  width: 217px;               /* container-map #14 */
+  display: flex;              /* sheet1 r134 */
+  align-items: center;        /* sheet1 r134 */
+  flex-direction: row-reverse; /* sheet1 r134 */
+  gap: 12px;                  /* sheet1 r134 */
+  opacity: 0.5;               /* sheet1 r134 */
+  pointer-events: none;       /* sheet1 r134 */
+  background: none;           /* الصورة: الكارت مش جوّه بوكس */
+  border: 0px;                /* الصورة */
+  font-family: var(--font-ui); /* measured: font-family على welcome card */
+  font-size: 18px;            /* measured: font-size على welcome card */
+  font-weight: 800;           /* measured: font-weight على welcome card */
+  font-style: italic;         /* measured: font-style على welcome card */
+  color: rgb(229, 86, 20);    /* measured: color على welcome card */
+  line-height: normal;        /* fonts table: welcome card */
+}
+
+/* --------------------------------------------------------------------------
+   ١٥) .panel — اللوحة اليمنى (container-map #15 / panel)
+   -------------------------------------------------------------------------- */
+.panel {
+  grid-column: 2;
+  grid-row: 2 / -1;           /* container-map #15: من y=54 لآخر الصفحة */
+  display: flex;              /* sheet1 r149 */
+  flex-direction: column;     /* sheet1 r149 */
+  flex: 0 0 auto;             /* sheet1 r149 */
+  width: var(--panel-w);      /* sheet1 r149: 238px */
+  min-height: 0px;            /* sheet1 r149 */
+  transition: none;           /* sheet1 r200 */
+  background: rgb(216, 226, 235); /* measured: background على panel */
+  padding: 6px 7px 0px;       /* measured: padding على panel */
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);  /* fonts table: panel 16px */
+  font-weight: 400;           /* fonts table: panel */
+  line-height: normal;        /* fonts table: panel */
+}
+
+/* --------------------------------------------------------------------------
+   ١٦) .p-tabs / .p-tab — تبويبا اللوحة (container-map #16 / panel tabs)
+   -------------------------------------------------------------------------- */
+.p-tabs {
+  display: flex;              /* sheet1 r150 */
+  align-items: flex-end;      /* sheet1 r150 */
+  flex: 0 0 auto;             /* sheet1 r150 */
+  flex-direction: row-reverse; /* sheet1 r150 */
+  gap: 4px;                   /* sheet1 r150 */
+  height: 28px;               /* sheet1 r150 */
+  margin-bottom: -1px;        /* sheet1 r288 */
+  position: relative;         /* sheet1 r288 */
+  z-index: 1;                 /* sheet1 r288 */
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);  /* fonts table: panel tabs 16px */
+  font-weight: 400;           /* fonts table: panel tabs */
+  line-height: normal;        /* fonts table: panel tabs */
+  /* direction:ltr في الجدول (r150) لم تُنقل؛ ترتيب التابين عندنا
+     يحدده ترتيب DOM مع row-reverse (النواقص ١٤) */
+}
+.p-tab {
+  flex: 1 1 0%;               /* container-map #16: تابان 117+117 وفجوة 4 داخل 238 */
+  height: 25px;               /* container-map #16: التاب غير النشط 25 */
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  /* لون التاب النشط وbadge العدد معكوسان عندنا (ملاحظة ٢) وقيمهما
+     غير موجودة في الجدول أصلًا (النواقص ١٤) */
+}
+.p-tab.active {
+  height: 28px;               /* container-map #16: النشط 117×28 */
+  /* اسم كلاس الحالة عندنا غير مؤكد من الخريطة (النواقص ١٤) */
+}
+
+/* --------------------------------------------------------------------------
+   ١٧) .me-card — كارت العضو (container-map #17 / me card)
+   قيم الجدول (52×52) هي صندوق الأفاتار في الخريطة، لا الكارت كله
+   (222×53) — وُزّعت على هذا الأساس (النواقص ١٥).
+   -------------------------------------------------------------------------- */
+.me-card {
+  display: flex;              /* sheet1 r159 */
+  align-items: center;        /* sheet1 r156 */
+  flex: 0 0 auto;             /* sheet1 r157 */
+  gap: 5px;                   /* sheet1 r258 */
+  height: 53px;               /* container-map #17: 222×53 (الجدول 52، r256) */
+  margin-bottom: 6px;         /* sheet1 r255 */
+  margin-inline: 8px;         /* container-map #17: يبدأ 1195 داخل لوحة تبدأ 1187 */
+  padding: 3px;               /* sheet1 r256 */
+  background: var(--me-card-bg);      /* sheet1 r292 */
+  border: 1px solid var(--me-card-border); /* sheet1 r256 */
+  border-radius: var(--radius-sm);    /* sheet1 r292 */
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);  /* fonts table: me card 16px */
+  font-weight: 400;           /* fonts table: me card */
+  line-height: normal;        /* fonts table: me card */
+}
+.mc-av-lg {
+  width: 52px;                /* sheet1 r256 + container-map #17 */
+  height: 52px;               /* sheet1 r256 + container-map #17 */
+  flex: 0 0 auto;             /* sheet1 r157 */
+  background: var(--me-card-bg);      /* sheet1 r292 */
+  border: 1px solid var(--me-card-border); /* sheet1 r256 */
+  border-radius: var(--radius-sm);    /* sheet1 r292 */
+  /* حرف الأفاتار من عندنا؛ مقاس خطه غير موجود (النواقص ١٥) */
+}
+.mc-name {
+  height: 14px;               /* container-map #17: الاسم 128×14 */
+  font-family: inherit;
+  font-size: 12px;            /* measured: font-size على mc-name */
+  font-weight: 700;           /* measured: font-weight على mc-name */
+  color: rgb(17, 17, 17);     /* measured: color على mc-name */
+  line-height: inherit;
+}
+.mc-sub {
+  height: 18px;               /* container-map #17: سطر الرصيد 128×18 */
+  font-family: inherit;
+  font-size: inherit;         /* النواقص ١٥ */
+  font-weight: inherit;
+  line-height: inherit;
+}
+.mc-gear, .mc-gold {
+  width: 26px;                /* container-map #17: زرين 26×24 */
+  height: 24px;               /* container-map #17 */
+  flex: 0 0 auto;
+  /* أشكال وألوان البادجات مختلفة عندنا (ملاحظة ٦) وقيمها ناقصة؛ النواقص ١٥ */
+}
+
+/* --------------------------------------------------------------------------
+   ١٨) .p-search / .search-box / #panelFilter — بحث اللوحة
+       (container-map #18 / panel search)
+   -------------------------------------------------------------------------- */
+.p-search {
+  flex: 0 0 auto;             /* sheet1 r164 */
+  margin-bottom: 6px;         /* sheet1 r164 */
+  margin-inline: 8px;         /* container-map #18: يبدأ 1195 داخل لوحة تبدأ 1187 */
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);  /* fonts table: panel search 16px */
+  font-weight: 400;           /* fonts table: panel search */
+  line-height: normal;        /* fonts table: panel search */
+}
+.search-box {
+  display: flex;              /* sheet1 r164 */
+  align-items: center;        /* sheet1 r164 */
+  gap: 6px;                   /* sheet1 r164 */
+  height: 22px;               /* sheet1 r261 */
+  padding: 0px 7px;           /* sheet1 r164 */
+  background: var(--search-bg);   /* sheet1 r164 */
+  border: 1px solid rgb(180, 198, 222); /* sheet1 r164 */
+  border-color: var(--search-border);   /* sheet1 r261 (الكسبانة) */
+  border-radius: var(--radius-sm);      /* sheet1 r294 */
+  /* العدسة على الشمال عندهم وعلى اليمين عندنا (ملاحظة ٤): موضعها
+     يحدده ترتيب DOM؛ لا قاعدة في الجدول (النواقص ١٦) */
+}
+#panelFilter {
+  flex: 1 1 0%;
+  min-width: 0px;
+  border: 0px;
+  background: none;
+  font-family: Tahoma, sans-serif; /* measured: font-family على panelFilter */
+  font-size: 11px;            /* measured: font-size على panelFilter */
+  color: rgb(17, 17, 17);     /* measured: color على panelFilter */
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+/* --------------------------------------------------------------------------
+   ١٩) #userList .user-row — صف عضو (container-map #19 / member row)
+   الارتفاع 26 بالضبط ويتكرر كل 26، والخط 13px/700.
+   جدول الخطوط يقول 13.3333px/400 — تعارض موثّق في النواقص ١٧.
+   -------------------------------------------------------------------------- */
+#userList {
+  flex: 1 1 0%;
+  min-height: 0px;
+  overflow-y: auto;           /* بنيوي: قائمة طويلة داخل لوحة ثابتة؛ النواقص ١٧ */
+  margin-inline: 8px;         /* container-map #19: يبدأ 1196 داخل لوحة تبدأ 1187 (تقريب 1px) */
+}
+#userList .user-row {
+  display: flex;              /* sheet1 r172 */
+  align-items: center;        /* sheet1 r172 */
+  flex: 1 1 0%;               /* sheet1 r172 */
+  gap: 5px;                   /* sheet1 r265 */
+  width: 100%;                /* sheet1 r169 */
+  height: 26px;               /* sheet1 r265 + container-map #19 */
+  min-width: 0px;             /* sheet1 r172 */
+  overflow: hidden;           /* sheet1 r172 */
+  padding-block: 0px;         /* sheet1 r265: 0 6px 0 2px */
+  padding-inline-start: 6px;  /* sheet1 r265 منقولة منطقيًا */
+  padding-inline-end: 2px;    /* sheet1 r265 منقولة منطقيًا */
+  background: var(--member-bg); /* sheet1 r266 — التناوب ناقص؛ النواقص ١٧ */
+  border: 0px;                /* sheet1 r169 */
+  color: var(--member-color); /* sheet1 r302 */
+  white-space: nowrap;        /* sheet1 r172 */
+  text-align: start;          /* sheet1 r169 (left) منقولة منطقيًا */
+  font-family: var(--font-ui);
+  font-size: var(--fs-member); /* sheet1 r172: 13px */
+  font-weight: 700;           /* sheet1 r303 + container-map #19 */
+  line-height: normal;        /* fonts table: member row */
+  /* direction:ltr في الجدول (r169) لم تُنقل؛ ترتيب التاج/الأفاتار/الاسم
+     (ملاحظة ٥) يحدده DOM عندنا (النواقص ١٧) */
+}
+#userList .user-row:hover {
+  background: var(--member-bg-hover); /* sheet1 r267 */
+}
+/* .rk-badge / .avatar.sm / .who strong / .act:
+   لا مقاسات ولا ألوان في الجدول (النواقص ١٧)؛ الأشكال من عندنا */
+#userList .who strong {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+
+/* --------------------------------------------------------------------------
+   ٢٠) .chat-footer — شريط التذييل (container-map #20 / footer)
+   القيمة الكسبانة display:none في الجدول، والصورة والخريطة يرسمانه
+   ظاهرًا بارتفاع 32 — الصورة حكم (النواقص ٢).
+   -------------------------------------------------------------------------- */
+.chat-footer {
+  grid-column: 1;
+  display: flex;              /* الصورة + container-map #20 (الجدول: none، r276) */
+  align-items: center;        /* sheet1 r272 */
+  flex: 0 0 auto;             /* sheet1 r272 */
+  gap: 10px;                  /* sheet1 r272 */
+  height: 32px;               /* sheet1 r272 + container-map #20 */
+  margin-top: 6px;            /* sheet1 r272 */
+  padding: 0px 9px 0px 14px;  /* sheet1 r272 — فيزيائي كما في الجدول؛ النواقص ٢٤ */
+  background: var(--footer-bg); /* sheet1 r287 */
+  border-width: 1px 1px 0px;  /* sheet1 r272 */
+  border-style: solid solid none; /* sheet1 r272 */
+  border-color: var(--footer-border) var(--footer-border) currentcolor; /* sheet1 r272 */
+  border-image: none;         /* sheet1 r272 */
+  box-sizing: border-box;     /* sheet1 r272 */
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);  /* fonts table: footer 16px */
+  font-weight: 400;           /* fonts table: footer */
+  line-height: normal;        /* fonts table: footer */
+}
+/* .cf-text / .cf-x: لا قيم في الجدول — يرثان التذييل (النواقص ١٨) */
+
+/* --------------------------------------------------------------------------
+   ٢١) .composer — صندوق الكتابة (container-map #21 / composer)
+   قسم composer في الجدول يخلط أداة 32×28 بالإدخال؛ وُزّعت قيمه على
+   الأدوات والإدخال حسب الخريطة (النواقص ١٩).
+   -------------------------------------------------------------------------- */
+.composer {
+  grid-column: 1;
+  height: 96px;               /* container-map #21: 1166×96 */
+  display: grid;              /* sheet1 r145 */
+  direction: rtl;             /* sheet1 r99 */
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);  /* fonts table: composer 16px */
+  font-weight: 400;           /* fonts table: composer */
+  line-height: normal;        /* fonts table: composer */
+  /* أعمدة/صفوف الشبكة الداخلية وخلفية الصندوق وحده: غير موجودة
+     بصيغة قابلة للنقل (النواقص ١٩) */
+}
+
+/* --------------------------------------------------------------------------
+   ٢٢) .c-toolbar / .ct-btn — أربع أدوات 32×28 (container-map #22)
+   -------------------------------------------------------------------------- */
+.c-toolbar {
+  display: flex;
+  gap: 0px;                   /* container-map #22: تبدأ 16/48/80/112 بلا فجوة */
+}
+.ct-btn {
+  display: grid;              /* sheet1 r145 */
+  place-items: center;        /* sheet1 r145 */
+  align-items: center;        /* sheet1 r11 */
+  justify-content: center;    /* sheet1 r11 */
+  width: 32px;                /* sheet1 r145 + container-map #22 */
+  min-width: 32px;            /* sheet1 r145 */
+  height: 28px;               /* sheet1 r145 + container-map #22 */
+  min-height: 28px;           /* sheet1 r145 */
+  padding: 0px;               /* sheet1 r145 */
+  margin: 0px;                /* sheet1 r145 */
+  background: none;           /* sheet1 r145 */
+  border: 0px;                /* sheet1 r145 */
+  border-radius: var(--radius-sm); /* sheet1 r145 */
+  box-shadow: none;           /* sheet1 r148 */
+  color: var(--tool-color);   /* sheet1 r145 + container-map #22 */
+  cursor: default;            /* sheet1 r19 */
+  opacity: 0.45;              /* sheet1 r19 — انظر النواقص ١٩ */
+  overflow: hidden;           /* sheet1 r9 */
+  position: relative;         /* sheet1 r96 */
+  font-family: var(--font-ui);
+  font-size: 13.3333px;       /* fonts table: composer tool button */
+  font-weight: 400;           /* fonts table: composer tool button */
+  line-height: normal;        /* fonts table: composer tool button */
+  /* الأيقونة داخلها 20×20 (container-map #22)؛ مقاسها في CSS الأيقونات */
+}
+.ct-btn:hover {
+  background: var(--tool-bg-hover); /* sheet1 r146 */
+}
+.ct-btn:active, .ct-btn:focus {
+  /* border-color بمتغير في الجدول (r10) وقيمة المتغير غير
+     موجودة، والزر بلا حد أصلًا — لم تُكتب (النواقص ٢٠) */
+  outline: 0px;               /* sheet1 r148 */
+}
+
+/* --------------------------------------------------------------------------
+   ٢٣) .c-avatar — بلاطة الأفاتار في صندوق الكتابة (container-map #23)
+   -------------------------------------------------------------------------- */
+.c-avatar {
+  width: 48px;                /* container-map #23: 48×48 */
+  height: 48px;               /* container-map #23 */
+  flex: 0 0 auto;
+  /* الصورة داخلها 42×42 (container-map #23)؛ الخلفية/الحد/الاستدارة
+     غير موجودة (النواقص ١٩) */
+}
+
+/* --------------------------------------------------------------------------
+   ٢٤) #msgInput — الإدخال (container-map #24 / composer)
+   -------------------------------------------------------------------------- */
+#msgInput {
+  height: 52px;               /* container-map #24: 948×52 */
+  direction: rtl;             /* sheet1 r99 + container-map #24 */
+  text-align: start;          /* sheet1 r99 (right) منقولة منطقيًا */
+  resize: none;               /* sheet1 r9 */
+  overflow: hidden;           /* sheet1 r9 */
+  scrollbar-width: none;      /* sheet1 r204 */
+  /* بلا عائلة خاصة: خط الإدخال عندهم خاص بهم ولا يُنقل (النواقص ٢١) */
+  font-size: var(--fs-input); /* sheet1 r204: 16px + container-map #24 */
+  font-weight: 600;           /* sheet1 r204 + container-map #24 (جدول الخطوط 700؛ النواقص ٢١) */
+  line-height: var(--lh-input); /* sheet1 r204: 26px + container-map #24 */
+  /* خلفية/حد/استدارة/حشو/لون نص الإدخال: غير موجودة بصيغة مفصولة
+     عن قيم الأدوات (النواقص ١٩) */
+}
+
+/* --------------------------------------------------------------------------
+   ٢٥) .c-side / .c-send / .c-rocket — عمود الإرسال (container-map #25)
+   -------------------------------------------------------------------------- */
+.c-side {
+  width: 122px;               /* container-map #25: عمود 122px */
+  display: flex;
+  flex-direction: column;
+  gap: 5px;                   /* container-map #25: 825+25=850 والتالي 855 */
+}
+.c-send, .c-rocket {
+  width: 122px;               /* container-map #25 */
+  height: 25px;               /* container-map #25: 122×25 */
+  font-family: inherit;
+  font-size: inherit;         /* لا مقاس خاص في الجدول؛ النواقص ١٩ */
+  font-weight: inherit;
+  line-height: inherit;
+  /* خلفية زر الإرسال البرتقالية في الصورة: درجاتها غير موجودة
+     (النواقص ١٩) */
+}
+
+/* ==========================================================================
+   نقطة التحول الوحيدة: 900px — فوقها قيم 1440، وتحتها قيم 390
+   (الدرج/الوضع المخفي عندنا يبدأ هناك؛ الجدول لا يفرض غير ذلك)
+   ========================================================================== */
+@media (max-width: 900px) {
+  #app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* topbar — 390 */
+  .topbar {
+    gap: 6px;                 /* sheet1 r179 */
+    padding: 0px 6px;         /* sheet1 r179 */
+    /* height تبقى 47 (r240) والخلفية والحد كما هما */
+  }
+  .tb-icons {
+    gap: 4px;                 /* sheet1 r241 */
+  }
+
+  /* room strip — 390 */
+  .room-strip {
+    height: 32px;             /* sheet1 r185 + container-map #5 */
+  }
+
+  /* promo bar — 390 */
+  .promo-bar {
+    height: 54px;             /* sheet1 r21 */
+    /* min-height غير موجودة في قسم 390؛ بقيت 52 من الأساس */
+  }
+  /* promo cta / promo text — 390: نفس قيم 1440 في الجدول */
+
+  /* welcome card — 390: مخفية */
+  .welcome-row {
+    display: none;            /* sheet1 r207 */
+    opacity: 0.3;             /* sheet1 r187 */
+    inset-inline-start: 14px; /* sheet1 r187: right:14px منقولة منطقيًا */
+  }
+
+  /* message list / row / tile / text — 390: نفس قيم 1440 في الجدول،
+     بما فيها مقياس 13px/700/19.5px وارتفاع الصف 28 */
+
+  /* panel — 390: درج مخفي */
+  .panel {
+    position: absolute;       /* sheet1 r190 */
+    top: 0px;                 /* sheet1 r190 */
+    bottom: 0px;              /* sheet1 r190 */
+    inset-inline-start: 0px;  /* sheet1 r190: right:0 منقولة منطقيًا */
+    width: min(290px, 82%);   /* sheet1 r190 */
+    padding: 4px;             /* sheet1 r190 */
+    box-shadow: var(--panel-drawer-shadow); /* sheet1 r190 */
+    transform: translateX(105%); /* sheet1 r190: translate(105%) */
+    visibility: hidden;       /* sheet1 r190 */
+    z-index: 22;              /* sheet1 r190 */
+    /* background بمتغير في الجدول (r190) وقيمة المتغير غير
+       موجودة — لم تُكتب (النواقص ١٣)؛ كلاس فتح الدرج عندنا غير
+       مذكور في الخريطة (النواقص ١٣) */
+  }
+
+  /* panel tabs — 390 */
+  .p-tabs {
+    height: 34px;             /* sheet1 r194 */
+  }
+
+  /* me card / panel search — 390: نفس قيم 1440 في الجدول */
+
+  /* member row — 390 */
+  #userList .user-row {
+    height: 34px;             /* sheet1 r283 */
+    font-size: 14px;          /* sheet1 r193 */
+    /* font-weight يبقى 700 (r303) */
+  }
+
+  /* footer — 390 */
+  .chat-footer {
+    height: 28px;             /* sheet1 r282 */
+    margin-top: 4px;          /* sheet1 r282 */
+  }
+
+  /* composer — 390 */
+  .composer {
+    height: 92px;             /* container-map #21: على 390 ارتفاعه 92 */
+  }
+  .ct-btn {
+    width: 40px;              /* sheet1 r198 */
+    min-width: 40px;          /* sheet1 r198 */
+    height: 34px;             /* sheet1 r198 */
+    min-height: 34px;         /* sheet1 r198 */
+  }
+  #msgInput {
+    font-size: 16px;          /* sheet1 r204 + fonts table: composer input 390 */
+    /* font-weight 600 وline-height 26 كما هما (r204) */
+  }
+}
+
+/* ==========================================================================
+   نواقص
+   كل بند: الدور + الخاصية + ليه القيم مش كفاية + الاقتراح.
+   لم تُخترع أي قيمة لسدّها؛ ما كُتب أعلاه إما من الجدول أو الخريطة
+   أو الصورة، والتعارضات مذكورة هنا صراحة.
+   ==========================================================================
+   ١) promo cta / promo-mic — اتحسمت في نسخة 2 بقياس computed:
+      التدرجان والظلان والاستدارة الموحّدة 17px مكتوبة بتعليقات
+      measured. لا نقص متبقٍّ هنا.
+   ٢) room strip / promo text / footer — display:
+      القيمة الكسبانة none في الثلاثة (r124/r24/r276) لكن الصورة
+      والخريطة يرسمانها ظاهرة. غالبًا العنصر المقروء نسخة مخفية من
+      الدور. كُتبت flex على الصورة. الاقتراح: إعادة القراءة على
+      العنصر الظاهر نفسه لتأكيد باقي قيمه.
+   ٣) promo bar — اتحسمت في نسخة 2: الارتفاع 54px والخلفية
+      المتدرجة مقيسان ومكتوبان بتعليقات measured.
+   ٤) brand — font-size/weight لاسم العلامة ومقاس .logo:
+      جدول الخطوط 16/400 والصورة اسم أثقل وأكبر. كُتبت قيم الجدول
+      و38×38 من الخريطة. الاقتراح: قراءة خط الاسم وحده.
+   ٥) tb-sq — الخلفية والحد والاستدارة واللون والظل اتحسمت في
+      نسخة 2 بقياس computed. المتبقي: حالة hover غير مقيسة،
+      وملاحظة صاحب المشروع ١ (الأيقونة الثالثة) تخص الأيقونة لا CSS.
+   ٦) room-tab — padding/background/color للنشط وغير النشط وbadge:
+      الجدول للشريط فقط. الاقتراح: قراءة تابين (نشط/غير نشط).
+   ٧) promo-live / promo-cta-ico — font-size ولون نص الشارة ومقاس الأيقونة:
+      الخريطة تعطي الصناديق (55×44، أيقونة 20×20، نص 51×14 رمادي)
+      بلا درجة ولا مقاس خط. الاقتراح: قراءة الشارة.
+   ٨) msg-row — flex-direction وpadding-inline-end وmargin البلاطة:
+      الجدول column وحشو 56px من جهة النهاية وmargin-left:-4px
+      للبلاطة (r80/r81)، والخريطة والصورة صف أفقي واحد بارتفاع 28.
+      كُتب row مع الحشو كما هو؛ قد يترك 56px فارغة عند النهاية حسب
+      ترتيب DOM عندنا. الاقتراح: مطابقة ترتيب أبناء الصف عندنا مع
+      الخريطة، أو قراءة أبناء الصف المرجعي.
+   ٩) msg-row — background المتناوب اتحسم في نسخة 2 من صفين
+      متتاليين مقيسين. المتبقي: أي اللونين يبدأ به أول صف في
+      قائمتنا يحدده ترتيب DOM عندنا (كُتب الأول للأساس والثاني
+      للزوجي).
+   ١٠) msg-row / msg-text — animation:
+      اسما الحركة ومدتاها في الجدول (r2/r36) لكن keyframes غير
+      موجودة، وكتابتها من عندنا تصميم مخترع. لم تُكتب. الاقتراح:
+      إما حذف الحركة نهائيًا أو تعريفها بهوية سوالف.
+   ١١) row text / row name / msg-sep / msg-av — تعارضات الخط واللون:
+      قسم row text: ‏12.5px و1.45 وrgb(91,96,117) (r66)؛ جدول
+      الخطوط computed: ‏13px/700/19.5px؛ الخريطة: الاسم/النص
+      13/700 بلونين rgb(138,52,19) وrgb(27,87,201)، واسم الصف في
+      جدول الخطوط 14/400. كُتبت قيم جدول الخطوط والخريطة لأن مقياس
+      الحروف هو المطلوب ضبطه. الاقتراح: حسم أي قراءة هي للعنصر
+      المرسوم فعلًا (رسالة نظام مقابل رسالة عضو قد تختلفان).
+   ١٢) welcome-row — الخط اتحسم في نسخة 2: ‏18px/800/italic
+      بلون rgb(229,86,20) على عائلة Tahoma، مقيسًا. المتبقي:
+      inset (الجدول right:26px r134 والخريطة 5px؛ كُتبت 5px)
+      وأيقونة فقاعة الكلام (ملاحظة ٣) تخص الأيقونة لا CSS.
+   ١٣) panel — background/padding على 1440 اتحسما في نسخة 2
+      بقياس computed. المتبقي: background درج 390 متغير غير محلول
+      (r190)، وكلاس/حالة فتح الدرج عندنا غير مذكورة في الخريطة
+      فالدرج مخفي دائمًا بهذه الورقة. الاقتراح: تسمية كلاس الفتح
+      عندنا لإضافة قاعدة الحالة.
+   ١٤) p-tab — background/color للنشط وغير النشط وbadge العدد واسم كلاس الحالة:
+      ملاحظة ٢ تقول إن اللونين معكوسان عندنا، لكن قيمهما غير موجودة
+      أصلًا. كُتبت المقاسات فقط وافترض اسم .active. الاقتراح: قراءة
+      التابين والbadge، وتأكيد اسم كلاس الحالة في قوالبنا.
+   ١٥) me-card وأبناؤها — توزيع القيم وخطوط الاسم/الرصيد والبادجات:
+      قيم الجدول لصندوق 52×52 والخريطة لكارت 222×53؛ وُزّعت كما هو
+      موثّق، لكن خلفية الكارت وحده قد تكون لصندوق الأفاتار فقط.
+      خط الاسم اتحسم في نسخة 2 (12px/700 بلون rgb(17,17,17)).
+      المتبقي: مقاس خط الرصيد وأشكال/ألوان البادجات (ملاحظة ٦)
+      وحرف الأفاتار. الاقتراح: قراءة باقي أبناء الكارت.
+   ١٦) panel search — خط الإدخال اتحسم في نسخة 2 (11px بعائلة
+      Tahoma, sans-serif ولون rgb(17,17,17)). المتبقي: موضع
+      العدسة (ملاحظة ٤) يحسمه ترتيب DOM عندنا.
+   ١٧) member row وأبناؤه — تعارض الخط والتناوب والأبناء والاتجاه:
+      الجدول 13/700 (r172/r303) وجدول الخطوط 13.3333/400؛ كُتبت
+      قيم الجدول والخريطة. خلفية واحدة فقط والتناوب في الصورة
+      والخريطة؛ مقاسات .rk-badge و.avatar.sm و.act غير موجودة؛
+      وترتيب التاج/الأفاتار/الاسم (ملاحظة ٥) والآيقونة والدائرة
+      الزائدة عندنا يحسمهما DOM. الاقتراح: قراءة صفين متتاليين
+      بأبنائهما، ومطابقة DOM عندنا.
+   ١٨) cf-text / cf-x — font-size/color ومقاس زر الإغلاق:
+      لا قيم في الجدول. الاقتراح: قراءة التذييل بأبنائه.
+   ١٩) composer وأبناؤه — الشبكة الداخلية والخلفيات والحدود:
+      قسم composer يخلط قيم أداة 32×28 بالإدخال وبمواضع شبكية
+      (grid-area/order/offsets) لا تنتقل لقوالبنا؛ خلفية الصندوق
+      وحده وحشوه، وخلفية/حد/حشو الإدخال، وخلفية .c-avatar، وخلفية
+      .c-send البرتقالية وخط زري الإرسال، كلها غير مفصولة في الجدول.
+      وopacity:0.45 للأدوات (r19) قد تكون لحالة معطّلة لا للأساس.
+      الاقتراح: قراءة الصندوق وأبنائه كلًا على حدة.
+   ٢٠) الحالات الناقصة عمومًا — hover لأزرار الشريط العلوي،
+      focus-visible عام، disabled، وfocus للإدخال:
+      الموجود فقط hover صف العضو (r267) وhover الأداة (r146)
+      وborder-color بمتغير غير محلول (r10). لم تُخترع حالات.
+      الاقتراح: قراءتها من المرجع بنفس الطريقة قبل كتابتها، كما
+      تقول الخريطة.
+   ٢١) composer input — font-family وfont-weight:
+      خط الإدخال عندهم خاص بهم (15/700/22.5) ولا يُنقل؛ كُتبت
+      16/600/26 من r204 والخريطة بلا عائلة خاصة، فيرث عائلة
+      الواجهة. لا نقص متبقٍّ إلا قرار هوية لخط الإدخال عندنا.
+   ٢٢) عائلات الخطوط — اتحسمت في نسخة 2 بقياس عنصر عنصر:
+      كل الأدوار على Tahoma, "Noto Sans Arabic", Arial, sans-serif،
+      ولا دور يستخدم Tajawal أو Vazirmatn، فحُذف طلب Google Fonts
+      والورقة بلا أي طلب خارجي.
+   ٢٣) #app والصفحة — background ولون النص الأساسي وحشو الصفحة:
+      لا قسم للجذر في الجدول؛ التخطيط الشبكي وpadding-inline:15px
+      مشتقان من مستطيلات الخريطة، وإعادة الضبط البنيوية (box-sizing
+      وmargin:0) افتراض هيكلي لا قيمة تصميم. خلفية الصفحة الفاتحة
+      المزرقّة في الصورة بلا درجة في الجدول فلم تُكتب. الاقتراح:
+      قراءة جسم الصفحة وحاويتها.
+   ٢٤) قيم فيزيائية لم تُنقل حرفيًا:
+      direction:ltr في promo bar وmember row وpanel tabs،
+      وmargin-right بمتغير في promo bar، وحشوا topbar وfooter
+      الفيزيائيان كُتبا كما هما لأنهما قيمتان كسبانتان بلا مقابل
+      منطقي واضح الاتجاه. الاقتراح: مراجعة الاتجاهات بعد أول
+      معاينة على قوالبنا الفعلية.
+   ========================================================================== */
+

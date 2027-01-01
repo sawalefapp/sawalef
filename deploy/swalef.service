@@ -1,0 +1,33 @@
+# /etc/systemd/system/swalef.service
+# sudo systemctl daemon-reload && sudo systemctl enable --now swalef
+[Unit]
+Description=Sawalef chat (سوالف)
+Documentation=file:/opt/sawalef/deploy/README-DEPLOY.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sawalef
+Group=sawalef
+WorkingDirectory=/opt/sawalef
+EnvironmentFile=/etc/sawalef/env
+ExecStart=/usr/bin/node /opt/sawalef/server.js
+Restart=always
+RestartSec=2
+KillSignal=SIGTERM
+TimeoutStopSec=20
+
+# تقليل سطح الهجوم
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/sawalef
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

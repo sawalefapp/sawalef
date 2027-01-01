@@ -83,7 +83,13 @@ module.exports = {
     if (!id) return s.error('bad_id', 'رقم الرسالة غلط.');
     const m = this.store.getMessage(id);
     if (!m || m.room_id !== room.id) return s.error('no_message', 'الرسالة مش موجودة.');
-    if (!isMod && m.identity_id !== s.uid) return s.error('no_permission', 'مش ممكن تحذف رسالة حد تاني.');
+    if (m.identity_id !== s.uid) {
+      const mine = s.ident || {};
+      const target = this.store.getIdentityById(m.identity_id) || {};
+      const byRank = (mine.rank || 0) >= 100 || (mine.rank || 0) > (target.rank || 0);
+      if (!isMod && !byRank) return s.error('no_permission', 'مش ممكن تحذف رسالة حد تاني.');
+      if (isMod && !byRank && (mine.rank || 0) < 70) return s.error('no_permission', 'مش ممكن تحذف رسالة حد تاني.');
+    }
     if (m.deleted_at) return;
     this.store.deleteMessage(id, s.uid);
     this.broadcastRoom(room.id, 'msg_deleted', { room: room.id, id, by: s.nick });

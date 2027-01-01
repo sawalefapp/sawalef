@@ -1,0 +1,15 @@
+
+# بيانات تشغيل ونسخ تجريبية
+data/
+data-*/
+*.log
+# اعتماديات
+node_modules/
+
+# صور الدليل (كبيرة، مش محتاجة تدخل الريبو)
+docs/*.png
+docs/measure/
+
+package-lock.json
+proof.json
+screenshots/

@@ -1,0 +1,791 @@
+{
+  "meta": {
+    "source": "https://chat.codely360.com/",
+    "edition": "developer (الإصدار 2)",
+    "captured_at": "2026-12-31",
+    "method": "getComputedStyle + getBoundingClientRect on live page; pixel sampling from saved screenshot",
+    "viewport_desktop": [
+      1356,
+      847
+    ],
+    "viewport_mobile": [
+      390,
+      844
+    ],
+    "dpr": 1
+  },
+  "edition_gate": {
+    "mechanism": "localStorage",
+    "key": "codely-ver",
+    "value": "adv",
+    "cookies": [],
+    "url_param": null,
+    "dom_marker": "section.screen.av",
+    "css_scope": ".av",
+    "session_key_secondary": "nx_dt",
+    "verified": true,
+    "ab_test": {
+      "codely-ver=classic": {
+        "section_class": "screen",
+        "bg": "#CED3DD"
+      },
+      "codely-ver=adv": {
+        "section_class": "screen av",
+        "bg": "#E9EEF2"
+      },
+      "app_overwrites_value": false
+    }
+  },
+  "stack": {
+    "language": "vanilla JS",
+    "bundler": "Vite (hashed asset names)",
+    "obfuscation": "string-table obfuscation (hex-indexed decoder), control-flow flattening",
+    "framework_globals": {
+      "vue": false,
+      "react": false,
+      "jquery": false,
+      "alpine": false,
+      "livewire": false,
+      "framework7": false
+    },
+    "transport": {
+      "websocket": true,
+      "websocket_impl": "custom class wrapping window.WebSocket",
+      "socket_io": false,
+      "pusher": false,
+      "reverb": false,
+      "sse": false,
+      "polling_observed": false,
+      "ws_url_pattern": null
+    },
+    "license_notice": "bundle header states proprietary engine; copying/modification/redistribution prohibited"
+  },
+  "assets": [
+    {
+      "path": "/assets/codely-CLkqCTGv.js",
+      "bytes_compressed": 280349,
+      "bytes_decoded": 833262,
+      "role": "main bundle",
+      "minified": true
+    },
+    {
+      "path": "/assets/codely-B8IZJmIq.css",
+      "bytes_compressed": 106580,
+      "bytes_decoded": 459322,
+      "role": "main stylesheet",
+      "minified": true
+    },
+    {
+      "path": "/assets/codely-C0CYBl6g.js",
+      "bytes_compressed": 13705,
+      "bytes_decoded": 30267,
+      "role": "secondary chunk",
+      "minified": true
+    },
+    {
+      "path": "/codely-header.css",
+      "bytes_compressed": 1233,
+      "bytes_decoded": 3184,
+      "role": "header only",
+      "minified": true
+    }
+  ],
+  "fonts": {
+    "ui_stack": "Tahoma, \"Noto Sans Arabic\", Arial, sans-serif",
+    "base_var_font": "\"Noto Sans Arabic\", \"SF Arabic\", \"SF Pro Text\", Arial, sans-serif",
+    "composer_stack": "\"Codely Write\", Tahoma, Arial, sans-serif",
+    "message_size": "14px",
+    "msg_font_size_var": "14px",
+    "wordmark": {
+      "family": "Tahoma",
+      "size": "20px",
+      "weight": 800,
+      "color": "#1F3A63"
+    },
+    "faces_loaded": [
+      "/assets/noto-sans-arabic-{arabic,latin,latin-ext,math,symbols}-{400,700,800,900}-normal-*.woff2",
+      "/assets/Framework7Icons-Regular-Db9RwDq_.woff2"
+    ],
+    "declared_fontface_count": 139,
+    "decorative_families": [
+      "Tajawal",
+      "Comfortaa",
+      "Lemonada",
+      "Charm",
+      "Signika",
+      "Quicksand",
+      "Merienda",
+      "Kalam",
+      "Grenze Gotisch",
+      "Grandstander",
+      "Amita"
+    ]
+  },
+  "icons": {
+    "system": "Framework7 Icons font (ligature names inside <i class=\"f7-icons\">)",
+    "svg_paths": null,
+    "font_url": "/assets/Framework7Icons-Regular-Db9RwDq_.woff2",
+    "family": "Framework7 Icons",
+    "weight": 400,
+    "header": [
+      {
+        "glyph": "envelope_fill",
+        "label": "الرسائل الخاصة"
+      },
+      {
+        "glyph": "bell_fill",
+        "label": "الإشعارات"
+      },
+      {
+        "glyph": "camera_fill",
+        "label": "الحالات"
+      },
+      {
+        "glyph": "doc_text_fill",
+        "label": "الحائط"
+      },
+      {
+        "glyph": "gift_fill",
+        "label": "المتجر"
+      },
+      {
+        "glyph": "gear_alt_fill",
+        "label": "القائمة"
+      }
+    ],
+    "composer": [
+      {
+        "glyph": "mic_fill",
+        "label": "رسالة صوتية",
+        "color": "#3F73B8"
+      },
+      {
+        "glyph": "circle_grid_hex_fill",
+        "label": "ألوان الكتابة",
+        "color": "#3F73B8"
+      },
+      {
+        "glyph": "smiley_fill",
+        "label": "الوجوه التعبيرية",
+        "color": "#E8A200"
+      },
+      {
+        "glyph": "camera_fill",
+        "label": "المزيد",
+        "color": "#3D9A48"
+      },
+      {
+        "glyph": "arrow_up_circle_fill",
+        "label": "إرسال",
+        "color": "#FFFFFF"
+      }
+    ],
+    "other": [
+      "bubble_left_fill",
+      "xmark",
+      "videocam_fill",
+      "person_badge_plus_fill",
+      "dot_radiowaves_left_right",
+      "speaker_3_fill",
+      "person_2_fill",
+      "gear_alt",
+      "money_dollar_circle_fill",
+      "search",
+      "chevron_down",
+      "chevron_left",
+      "house_fill",
+      "person_3_fill",
+      "line_horizontal_3",
+      "ellipsis_vertical"
+    ]
+  },
+  "tokens": {
+    "root": {
+      "orange1": "#f2ac68",
+      "orange2": "#e55614",
+      "orange3": "#e55614",
+      "main": "#e55614",
+      "main2": "#e55614",
+      "skin_bg_light": "#fff7ed",
+      "skin_border": "#fed7aa",
+      "skin_glow": "rgba(229,86,20,.35)",
+      "skin_btn": "linear-gradient(135deg,#e55614,#e55614)",
+      "navy": "#70472c",
+      "gray": "#6a7186",
+      "line": "#f0ebe5",
+      "bg": "#fcfaf7",
+      "page": "#20140e",
+      "chat_bg": "#f0e9e2",
+      "bubble": "#f7f3ef",
+      "msg_font_size": "14px",
+      "font": "\"Noto Sans Arabic\", \"SF Arabic\", \"SF Pro Text\", Arial, sans-serif",
+      "ease_sheet": "cubic-bezier(.32,.72,0,1)",
+      "frame_max": "430px",
+      "dsk_side_w": "312px",
+      "dsk_head_h": "50px"
+    },
+    "av": {
+      "av_line": "#a9bfdc (overridden #a2b4c7)",
+      "av_bar": "#bdd0e8 (overridden #bed0e5)",
+      "av_ink": "#1f3a63",
+      "av_soft": "#e8f0fa",
+      "av_blue": "#2f6fc0",
+      "background": "#e9eef6 (overridden #e9eef2)",
+      "color": "#111",
+      "direction": "ltr",
+      "font_family": "Tahoma,Noto Sans Arabic,Arial,sans-serif"
+    },
+    "resolved": {
+      "screen_bg": "#E9EEF2",
+      "header_gradient": "linear-gradient(180deg,#FEFEFF,#E9EBF7)",
+      "header_border_bottom": "1px solid #C7C8C9",
+      "row_a": "#FEFDE7",
+      "row_b": "#F8FCFC",
+      "row_separator": "#DCE0E3",
+      "panel_bg": "#D8E2EB",
+      "panel_border": "1px solid #84929F",
+      "tab_active": "#9BADC1",
+      "tab_active_text": "#FFFFFF",
+      "member_row_bg": "#F9FCFE",
+      "accent_orange": "#E55614",
+      "nav_icon": "#4089D0",
+      "time_color": "#5F7391",
+      "notice_text": "#33424F",
+      "placeholder_search": "#66758A",
+      "placeholder_input": "#757575"
+    }
+  },
+  "layout_desktop": {
+    "viewport": [
+      1356,
+      847
+    ],
+    "header": {
+      "height": 47,
+      "padding": "0 8px 0 12px",
+      "gap": 12
+    },
+    "brand": {
+      "box": [
+        12,
+        4,
+        166,
+        38
+      ],
+      "logo": [
+        12,
+        4,
+        38,
+        38
+      ],
+      "wordmark": [
+        58,
+        11,
+        120,
+        24
+      ],
+      "gap": 8
+    },
+    "nav": {
+      "box": [
+        1124,
+        8,
+        224,
+        30
+      ],
+      "button": [
+        34,
+        30
+      ],
+      "radius": 6,
+      "pitch_x": 38,
+      "gap": 4,
+      "order_x": [
+        1125,
+        1163,
+        1201,
+        1246,
+        1277,
+        1315
+      ]
+    },
+    "room_strip": {
+      "container": [
+        15,
+        54,
+        1082,
+        28
+      ],
+      "chip": [
+        15,
+        54,
+        133,
+        28
+      ],
+      "chip_radius": "5px 5px 0 0",
+      "button": [
+        16,
+        55,
+        108,
+        27
+      ],
+      "button_padding": "0 4px 0 9px",
+      "font": "12px/700",
+      "label": [
+        47,
+        62,
+        73,
+        14
+      ],
+      "close": [
+        124,
+        55,
+        23,
+        27
+      ]
+    },
+    "promo": {
+      "container": [
+        16,
+        83,
+        1080,
+        54
+      ],
+      "container_bg": "linear-gradient(180deg,#DBE6E7,#FDFEFE)",
+      "cam_button": [
+        26,
+        93,
+        34,
+        34
+      ],
+      "cta": [
+        68,
+        92,
+        955,
+        34
+      ],
+      "cta_bg": "linear-gradient(90deg,#E55614,#EC4899)",
+      "cta_font": "14px/900",
+      "cta_color": "#FFFFFF",
+      "live_button": [
+        1031,
+        87,
+        55,
+        44
+      ],
+      "live_label_font": "11px",
+      "live_label_color": "#6B7280"
+    },
+    "messages": {
+      "viewport": [
+        16,
+        137,
+        1080,
+        562
+      ],
+      "list": [
+        16,
+        137,
+        1080,
+        562
+      ],
+      "row_width": 1070,
+      "row_height": 28,
+      "row_padding": "3px 8px",
+      "member_row_height": 32,
+      "icon_box": [
+        20,
+        20
+      ],
+      "icon_x": 24,
+      "text_x": 52,
+      "text_font": "14px/400",
+      "alternation_css": ".av .c-msgs>:nth-child(odd) / :nth-child(2n)"
+    },
+    "welcome": {
+      "box": [
+        785,
+        147,
+        285,
+        56
+      ],
+      "img": [
+        1014,
+        147,
+        56,
+        56
+      ],
+      "font": "18px",
+      "color": "#E55614"
+    },
+    "panel": {
+      "box": [
+        1103,
+        81,
+        238,
+        753
+      ],
+      "padding": "7px",
+      "tab_active": [
+        1224,
+        56,
+        117,
+        25
+      ],
+      "tab_radius": "6px 6px 0 0",
+      "tab_font": "12px/700",
+      "guest_card": [
+        1111,
+        88,
+        222,
+        53
+      ],
+      "avatar_button": [
+        52,
+        52
+      ],
+      "avatar_img": [
+        44,
+        44
+      ],
+      "name_font": "12px/700",
+      "wallet": [
+        1171,
+        117,
+        128,
+        18
+      ],
+      "side_buttons_x": 1307,
+      "side_button": [
+        26,
+        24
+      ],
+      "search_label": [
+        1111,
+        147,
+        222,
+        22
+      ],
+      "search_input": [
+        1141,
+        148,
+        184,
+        20
+      ],
+      "search_font": "11px",
+      "member_list": [
+        1111,
+        175,
+        222,
+        619
+      ],
+      "member_row": [
+        1112,
+        176,
+        220,
+        26
+      ],
+      "rank_icon": [
+        19,
+        15
+      ],
+      "avatar": [
+        20,
+        20
+      ],
+      "name": [
+        1163,
+        182,
+        143,
+        14
+      ],
+      "status_icon": [
+        15,
+        17
+      ],
+      "status_icon_x": 1311,
+      "watermark": [
+        1104,
+        673,
+        236,
+        42
+      ]
+    },
+    "notice_bar": {
+      "box": [
+        15,
+        706,
+        1082,
+        32
+      ],
+      "text": [
+        30,
+        716,
+        1028,
+        14
+      ],
+      "font": "12px",
+      "color": "#33424F",
+      "close": [
+        1068,
+        713,
+        19,
+        19
+      ],
+      "close_bg": "linear-gradient(#FFB43A,#F58410)",
+      "close_radius": "50%"
+    },
+    "composer": {
+      "box": [
+        15,
+        738,
+        1082,
+        96
+      ],
+      "toolbar_buttons_x": [
+        16,
+        48,
+        80,
+        112
+      ],
+      "toolbar_button": [
+        32,
+        28
+      ],
+      "toolbar_radius": 4,
+      "toolbar_icon": 20,
+      "input": [
+        92,
+        774,
+        864,
+        52
+      ],
+      "input_font": "15px",
+      "input_padding": "6px 8px",
+      "send": [
+        969,
+        772,
+        122,
+        25
+      ],
+      "send_radius": 3,
+      "send_bg": "linear-gradient(#FFB200 0%,#FFB200 50%,#FF9101 51%,#FF7102 100%)",
+      "send_font": "13.33px",
+      "send_color": "#FFFFFF",
+      "rocket": [
+        969,
+        802,
+        122,
+        25
+      ],
+      "rocket_radius": 3,
+      "rocket_bg": "linear-gradient(#F7FEF1,#E4EAF6 48%,#CFD8E9 50%,#E8E9F2)",
+      "rocket_font": "11.5px/700",
+      "rocket_color": "#2B3440"
+    },
+    "footer": {
+      "text": "Codely Chat",
+      "font": "10px",
+      "color": "#44525F",
+      "link": "https://codely360.com/",
+      "link_y": 806,
+      "visible_at_this_viewport": true
+    }
+  },
+  "layout_mobile": {
+    "viewport": [
+      390,
+      844
+    ],
+    "header_height": 47,
+    "header_padding": "0 6px",
+    "logo": [
+      6,
+      6,
+      34,
+      34
+    ],
+    "wordmark": "20px/800 #1F3A63",
+    "nav_buttons": 6,
+    "room_chip": [
+      8,
+      52,
+      137,
+      32
+    ],
+    "row_height": 28,
+    "row_padding": "3px 8px",
+    "row_colors": [
+      "rgba(255,253,227,0.86)",
+      "rgba(248,251,251,0.86)"
+    ],
+    "time_font": "11px/700 #5F7391",
+    "input": [
+      53,
+      781,
+      212,
+      52
+    ],
+    "input_font": "16px",
+    "notice_bar": [
+      23,
+      724,
+      320,
+      14
+    ],
+    "bottomnav": {
+      "visible": false,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "items": 5,
+      "bg": "#fff",
+      "border_top": "1px solid #ece6df"
+    },
+    "footer": null
+  },
+  "pixel_samples": [
+    {
+      "point": [
+        700,
+        6
+      ],
+      "value": "#FBFBFE",
+      "computed": "#FEFEFF",
+      "match": "within 3"
+    },
+    {
+      "point": [
+        700,
+        25
+      ],
+      "value": "#F2F3FB",
+      "computed": "interpolated",
+      "match": "ok"
+    },
+    {
+      "point": [
+        700,
+        44
+      ],
+      "value": "#E9EBF7",
+      "computed": "#E9EBF7",
+      "match": "exact"
+    },
+    {
+      "point": [
+        700,
+        46
+      ],
+      "value": "#C7C8C9",
+      "computed": "#C7C8C9",
+      "match": "exact"
+    },
+    {
+      "point": [
+        600,
+        170
+      ],
+      "value": "#FEFDE7",
+      "computed": "rgba(255,253,227,0.86)",
+      "match": "composited"
+    },
+    {
+      "point": [
+        600,
+        200
+      ],
+      "value": "#F8FCFC",
+      "computed": "rgba(248,251,251,0.86)",
+      "match": "composited"
+    },
+    {
+      "point": [
+        1300,
+        400
+      ],
+      "value": "#F9FCFE",
+      "computed": "#F9FCFE",
+      "match": "exact"
+    },
+    {
+      "point": [
+        1352,
+        400
+      ],
+      "value": "#D8E2EB",
+      "computed": "#D8E2EB",
+      "match": "exact"
+    },
+    {
+      "region": [
+        1225,
+        58,
+        1340,
+        82
+      ],
+      "value": "#9BADC1",
+      "computed": "rgb(155,173,193)",
+      "match": "exact"
+    },
+    {
+      "point": [
+        1030,
+        774
+      ],
+      "value": "#FFB200",
+      "computed": "#FFB200",
+      "match": "exact"
+    },
+    {
+      "point": [
+        1030,
+        794
+      ],
+      "value": "#FF7502",
+      "computed": "#FF7102",
+      "match": "within 4"
+    },
+    {
+      "point": [
+        1000,
+        814
+      ],
+      "value": "#CFD8E9",
+      "computed": "#CFD8E9",
+      "match": "exact"
+    },
+    {
+      "point": [
+        80,
+        100
+      ],
+      "value": "#E55517",
+      "computed": "#E55614",
+      "match": "within 1"
+    },
+    {
+      "point": [
+        1000,
+        100
+      ],
+      "value": "#EB4894",
+      "computed": "#EC4899",
+      "match": "within 5"
+    }
+  ],
+  "notes": [
+    "Row backgrounds: CSS declares 0.86 alpha; rendered pixels are the composited values #FEFDE7 / #F8FCFC - build with the pixel values.",
+    "Panel token --dsk-side-w is 280px/312px in CSS but the dev-edition panel measures 238px; the edition skin narrows it.",
+    "Developer edition is a CSS skin (.av) over the base orange theme; base orange tokens stay and appear as accents only."
+  ],
+  "unknowns": [
+    "WebSocket URL pattern (built at runtime; obfuscated bundle; socket created before instrumentation)",
+    "one global socket vs per-room socket",
+    "no SVG icon path data (icons are a font)",
+    "authenticated-only surfaces not inspected (no account created)"
+  ]
+}

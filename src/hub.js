@@ -449,6 +449,8 @@ function publicIdentity(ident, { self = false } = {}) {
     account: !ident.is_guest,
     username: ident.username || null,
     admin: !!ident.is_admin,
+    rank: ident.rank || 0,
+    rankName: require('./hub-util').rankName(ident.rank || 0),
     joined: ident.created_at,
     bio: ident.bio || '',
   };

@@ -9,6 +9,7 @@ const { Store } = require('./src/db');
 const { Hub } = require('./src/hub');
 const ws = require('./src/ws');
 const { hashPassword, token } = require('./src/util');
+const { seedIfEmpty } = require('./src/seed-core');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -36,7 +37,7 @@ if (TRACE) {
   });
 }
 
-const store = new Store(path.join(DATA_DIR, 'chat.db'));
+const store = new Store(path.join(DATA_DIR, 'chat.db'), { log });
 const hub = new Hub(store, { log });
 hub.dataDir = DATA_DIR;
 
@@ -84,7 +85,6 @@ function ensureAdmin() {
     process.stdout.write(`\n  حساب الإدارة: ${username} / ${password}\n  (محفوظ في ${pwFile})\n\n`);
   }
 }
-ensureAdmin();
 
 // ---- static files ---------------------------------------------------------
 const MIME = {
@@ -243,10 +243,26 @@ const ticker = setInterval(() => {
   try { hub.tick(); } catch (err) { log('tick_error', { err: String(err) }); }
 }, 25000);
 
-server.listen(PORT, HOST, () => {
-  log('listen', { host: HOST, port: PORT, dataDir: DATA_DIR, trace: TRACE });
-  if (process.env.QUIET !== '1') process.stdout.write(`\n  سوالف شغالة على http://${HOST}:${PORT}\n\n`);
-});
+(async () => {
+  let durability;
+  try {
+    durability = await store.init();
+  } catch (err) {
+    log('journal_boot_failed', { err: String(err).slice(0, 300) });
+    process.stderr.write('قاعدة البيانات البعيدة مش متاحة — السيرفر مش هيبدأ.\n');
+    process.exit(1);
+  }
+  ensureAdmin();
+  if (process.env.SEED_ON_BOOT !== '0') {
+    try { seedIfEmpty(store, log); } catch (err) { log('seed_failed', { err: String(err).slice(0, 200) }); }
+  }
+  server.listen(PORT, HOST, () => {
+    log('listen', { host: HOST, port: PORT, dataDir: DATA_DIR, trace: TRACE, durable: durability.durable, replayed: durability.replayed });
+    if (process.env.QUIET !== '1') {
+      process.stdout.write(`\n  سوالف شغالة على http://${HOST}:${PORT}${durability.durable ? '  (تخزين دائم)' : '  (تخزين محلي مؤقت)'}\n\n`);
+    }
+  });
+})();
 
 function shutdown(sig) {
   log('shutdown', { sig });

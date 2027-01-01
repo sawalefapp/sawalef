@@ -46,7 +46,7 @@ module.exports = {
     }
     const accounts = this.store.listIdentities(60).map((i) => ({
       uid: i.id, username: i.username, nick: i.nickname, guest: !!i.is_guest,
-      admin: !!i.is_admin, created: i.created_at, lastSeen: i.last_seen,
+      admin: !!i.is_admin, rank: i.rank || 0, created: i.created_at, lastSeen: i.last_seen,
     }));
     const bans = this.store.listBans(100).map((b) => ({
       id: b.id, uid: b.identity_id, nick: b.nickname, ip: b.ip, reason: b.reason,
@@ -202,6 +202,18 @@ module.exports = {
       this.broadcastRooms();
       this.pushAdminState();
       return ok();
+    }
+
+    if (action === 'set_rank') {
+      const uid = String(msg.uid || '');
+      const ident = this.store.getIdentityById(uid);
+      if (!ident) return s.error('no_target', 'الحساب مش موجود.');
+      const rank = Math.max(0, Math.min(999, parseInt(msg.rank, 10) || 0));
+      this.store.setRank(uid, rank);
+      this.audit(null, s, 'set_rank', uid, ident.nickname, String(rank));
+      for (const sess of this.sessions.values()) if (sess.uid === uid) this.refreshSessionFlags(sess);
+      this.pushAdminState();
+      return ok({ rank });
     }
 
     if (action === 'set_admin') {

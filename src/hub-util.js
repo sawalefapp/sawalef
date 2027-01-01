@@ -39,3 +39,14 @@ function clientIp(req) {
 }
 
 module.exports = { rank, fmtDuration, addTo, removeFrom, normalizeNick, clientIp };
+
+// رتبة رقمية على الحساب، بنفس عتبات المرجع: ضيف 0، عضو 1، بلَس 50،
+// إشراف 70، بريميوم 90، أدمن 100، مالك 111، نظام 999.
+const RANK_LEVELS = { guest: 0, member: 1, plus: 50, staff: 70, premium: 90, admin: 100, owner: 111, system: 999 };
+const RANK_NAMES = [
+  [999, 'نظام'], [111, 'المالك'], [100, 'أدمن'], [90, 'Premium'], [70, 'إشرافي'], [50, 'Plus'], [1, 'عضو'], [0, 'ضيف'],
+];
+const rankName = (n) => (RANK_NAMES.find(([min]) => (n || 0) >= min) || [0, 'ضيف'])[1];
+const atLeast = (ident, level) => !!ident && (ident.rank || 0) >= level;
+
+module.exports = { ...module.exports, RANK_LEVELS, rankName, atLeast };

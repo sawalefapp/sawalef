@@ -2,6 +2,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { DatabaseSync } = require('node:sqlite');
+const remote = require('./remote');
 const { now } = require('./util');
 
 const SCHEMA = `
@@ -19,6 +20,7 @@ CREATE TABLE IF NOT EXISTS identities (
   color         TEXT NOT NULL DEFAULT '#6c8cff',
   is_guest      INTEGER NOT NULL DEFAULT 1,
   is_admin      INTEGER NOT NULL DEFAULT 0,
+  rank          INTEGER NOT NULL DEFAULT 0,
   bio           TEXT NOT NULL DEFAULT '',
   avatar        TEXT NOT NULL DEFAULT '',
   created_at    INTEGER NOT NULL,
@@ -144,6 +146,10 @@ function open(file) {
   // additive migrations for databases created before a column existed
   const cols = new Set(db.prepare('PRAGMA table_info(identities)').all().map((c) => c.name));
   if (!cols.has('avatar')) db.exec("ALTER TABLE identities ADD COLUMN avatar TEXT NOT NULL DEFAULT ''");
+  if (!cols.has('rank')) {
+    db.exec('ALTER TABLE identities ADD COLUMN rank INTEGER NOT NULL DEFAULT 0');
+    db.exec('UPDATE identities SET rank = 1 WHERE is_guest = 0');
+  }
   const mcols = new Set(db.prepare('PRAGMA table_info(messages)').all().map((c) => c.name));
   if (!mcols.has('kind')) db.exec("ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'user'");
   const stmt = db.prepare('INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)');
@@ -152,15 +158,48 @@ function open(file) {
 }
 
 class Store {
-  constructor(file) {
+  constructor(file, { log } = {}) {
+    this.log = log || (() => {});
     this.db = open(file);
     this.q = new Map();
+    this.journal = null;
+    this._journalCfg = file;
+  }
+
+  // Called once before the server starts serving. With a remote journal
+  // configured this either restores the journal into an empty local database
+  // or throws, and the caller must not start listening on a throw.
+  async init() {
+    const journal = remote.fromEnv(this.log);
+    if (!journal) {
+      this.log('journal_disabled', { reason: 'no TURSO_URL/TURSO_TOKEN' });
+      return { durable: false, replayed: 0 };
+    }
+    await journal.init();
+    this.journal = journal;
+    const local = this.db.prepare('SELECT COUNT(*) AS c FROM identities').get().c;
+    let replayed = 0;
+    if (!local) {
+      replayed = await journal.replay(this.db, this.log);
+      this.q.clear();
+      this.log('journal_replayed', { statements: replayed });
+    }
+    return { durable: true, replayed };
   }
 
   prep(sql) {
     let s = this.q.get(sql);
     if (!s) {
       s = this.db.prepare(sql);
+      if (this.journal && remote.isMutation(sql)) {
+        const journal = this.journal;
+        const run = s.run.bind(s);
+        s.run = (...args) => {
+          const out = run(...args);
+          journal.append(sql, args).catch(() => {});
+          return out;
+        };
+      }
       this.q.set(sql, s);
     }
     return s;
@@ -194,8 +233,8 @@ class Store {
   createAccount({ username, password_hash, nickname, gender, color }) {
     const { id, token } = require('./util');
     const ident = { id: id('u'), token: token(), username, password_hash, nickname, gender, color };
-    this.prep(`INSERT INTO identities(id, token, username, password_hash, nickname, gender, color, is_guest, created_at, last_seen)
-               VALUES(?,?,?,?,?,?,?,0,?,?)`)
+    this.prep(`INSERT INTO identities(id, token, username, password_hash, nickname, gender, color, is_guest, rank, created_at, last_seen)
+               VALUES(?,?,?,?,?,?,?,0,1,?,?)`)
       .run(ident.id, ident.token, ident.username, ident.password_hash, ident.nickname, ident.gender, ident.color, now(), now());
     return this.getIdentity(ident.id);
   }
