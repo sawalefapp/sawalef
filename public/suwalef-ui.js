@@ -75,6 +75,7 @@
   // قائمة الأعضاء/المتصلين، ومربع الكتابة، وقائمة الحساب، وأي صورة عضو.
   const framesByName = new Map(); // اسم العضو -> كود الإطار
   let myFrame = '';
+  let myName = '';
   const roomId = () => { const m = /\/room\/(\d+)/.exec(location.pathname || ''); return m ? Number(m[1]) : 0; };
 
   function frameOf(name) {
@@ -118,6 +119,13 @@
     return el ? (el.textContent || '').trim() : '';
   }
 
+  // ضع الإطار على عنصر: يشيل أي إطار قديم ويحط الجديد
+  function setFrame(el, code) {
+    if (!el || !code) return;
+    [...el.classList].filter((c) => c.indexOf('look_') === 0 || c.indexOf('frame_') === 0).forEach((c) => el.classList.remove(c));
+    el.classList.add('fr', code);
+  }
+
   function applyFrames() {
     // صف الرسالة
     document.querySelectorAll('.msg').forEach((row) => {
@@ -132,19 +140,37 @@
       const img = row.querySelector('img.z1sq');
       if (code && img) dressAvatar(img, code);
     });
-    // مربع الكتابة (صورتي)
+    // صف الخاص (قائمة المحادثات)
+    document.querySelectorAll('.zdlq').forEach((row) => {
+      const name = memberName(row);
+      const code = frameOf(name);
+      const ava = row.querySelector('.uava');
+      if (code && ava) setFrame(ava, code);
+    });
     if (myFrame) {
+      // مربع الكتابة (صورتي) — الإطار على الغلاف الداخلي بس عشان مايبقاش حلقتين
       document.querySelectorAll('.z4kq').forEach((box) => {
         const img = box.querySelector('img');
         if (!img) return;
-        if (box.classList.contains('fr')) {
-          if (!box.classList.contains(myFrame)) { [...box.classList].filter((c) => c.indexOf('look_') === 0).forEach((c) => box.classList.remove(c)); box.classList.add(myFrame); }
-        } else box.classList.add('fr', myFrame);
+        const inner = box.querySelector('span.fr');
+        if (inner) {
+          setFrame(inner, myFrame);
+          [...box.classList].filter((c) => c === 'fr' || c.indexOf('look_') === 0 || c.indexOf('frame_') === 0).forEach((c) => box.classList.remove(c));
+        } else {
+          setFrame(box, myFrame);
+        }
       });
-      // قائمة الحساب فوق
-      document.querySelectorAll('.z1lq').forEach((btn) => {
+      // أزرار الحساب: هيدر الرئيسية + الشريط الجانبي في الغرفة
+      document.querySelectorAll('.z1lq, .z5pq').forEach((btn) => {
         if (!btn.querySelector('img')) return;
-        if (!btn.classList.contains('fr')) btn.classList.add('fr', myFrame);
+        setFrame(btn, myFrame);
+      });
+      // البروفايل: صاحب البروفايل نفسه (اسم السكشن aria-label) وإلا أنا
+      document.querySelectorAll('.zd7q').forEach((el) => {
+        const sec = el.closest('section[aria-label]');
+        const owner = sec ? (sec.getAttribute('aria-label') || '').trim() : '';
+        const code = (owner && frameOf(owner)) || (owner && myName && owner === myName ? myFrame : '') || myFrame;
+        if (code) setFrame(el, code);
       });
     }
   }
@@ -154,6 +180,7 @@
     try {
       const me = await fetch('/api/me', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null));
       myFrame = (me && me.user && me.user.frame) || '';
+      myName = (me && me.user && me.user.name) || '';
     } catch { /* */ }
     if (!id) { applyFrames(); return; }
     try {
