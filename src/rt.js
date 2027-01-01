@@ -216,6 +216,8 @@ function attach(io, ctx) {
           const muteUntil = Number(store.getSetting('mute:' + t.id, '0') || 0);
           if (muteUntil > Date.now()) { out.mute = Math.floor(muteUntil / 1000); out.mmute = Math.floor(muteUntil / 1000); }
           if (Number(t.banned_until || 0) > Date.now()) out.ban = Math.floor(Number(t.banned_until) / 1000);
+          const kickUntil = Number(store.getSetting('kick:' + t.id, '0') || 0);
+          if (kickUntil > Date.now()) out.kick = Math.floor(kickUntil / 1000);
           return out;
         })(),
         warn: t ? Number(t.warnings || 0) : 0,
@@ -302,10 +304,15 @@ function attach(io, ctx) {
       const target = store.userById(id);
       if (!target) return fail(cb, 'user_not_found');
       if (action === 'kick') {
-        const mins = Math.max(1, Math.trunc(Number(minutes) || 10));
-        store.setSetting('kick:' + id, String(Date.now() + mins * 60000));
-        for (const sk of byUser.get(id) || []) sk.emit('mod:kicked', { by: u.name, reason: reason || '', minutes: mins });
-        for (const sk of byUser.get(id) || []) sk.disconnect(true);
+        if (undo) {
+          store.setSetting('kick:' + id, '');
+        } else {
+          const mins = Math.max(1, Math.trunc(Number(minutes) || 10));
+          const until = Date.now() + mins * 60000;
+          store.setSetting('kick:' + id, String(until));
+          for (const sk of byUser.get(id) || []) sk.emit('mod:kicked', { by: u.name, reason: reason || '', minutes: mins, until: Math.floor(until / 1000) });
+          for (const sk of byUser.get(id) || []) sk.disconnect(true);
+        }
       } else if (action === 'mute' || action === 'ban' || action === 'warn') {
         if (action === 'ban') {
           store.setBan(id, { on: !undo, hours: minutes ? minutes / 60 : 0, reason: reason || '' });
