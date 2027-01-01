@@ -171,6 +171,13 @@ async function handleApi(req, res, url, ctx) {
       if (body.country !== undefined) patch.country = String(body.country || '').slice(0, 4);
       if (body.language !== undefined) patch.language = String(body.language || 'ar').slice(0, 8);
       if (body.relation !== undefined) patch.relation = String(body.relation || '').slice(0, 20);
+      if (body.file !== undefined && /avatar/i.test(p)) {
+        const file = String(body.file || '').split('/').pop();
+        let gal = [];
+        try { gal = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'data', 'avatars.json'), 'utf8')).gallery || []; } catch { /* */ }
+        const hit = gal.find((g) => g.file === file);
+        if (hit) patch.avatar = hit.url.split('?')[0];
+      }
       if (body.avatar !== undefined) patch.avatar = String(body.avatar || '').slice(0, 200);
       if (body.cover !== undefined) patch.cover = String(body.cover || '').slice(0, 200);
       const cols = Object.keys(patch);
