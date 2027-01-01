@@ -194,7 +194,7 @@
       if (card.querySelector('[class*="bg_"]')) { card.dataset.swBg = '1'; return; }
       const holder = card.querySelector('.zfqq') || card.querySelector('.zg3q');
       if (holder) {
-        holder.classList.add(code);
+        holder.classList.add('rowbg', code);
         holder.style.borderRadius = '8px';
         holder.style.padding = '6px 8px';
         // انسخ اللون/التدرّج نفسه من الكلاس (قواعد CSS بتاعتهم مش دايمًا بتتطبق جوه الشيت)
