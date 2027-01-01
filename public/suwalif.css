@@ -151,3 +151,7 @@
 .z1wq .z1uq { order: 2; }
 .z1wq .z1oq { order: 3; }
 .z1wq .z1xq { order: 4; }
+
+/* أيقونة الرتبة بعد الاسم في صف الرسالة */
+.mline1 .sw-rank { display: inline-flex; align-items: center; margin: 0 4px; vertical-align: middle; }
+.mline1 .sw-rank img { width: 14px; height: 14px; }
