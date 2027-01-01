@@ -27,6 +27,7 @@ function currentUser(req) {
   const cookies = parseCookies(req);
   let u = store.sessionUser(cookies[COOKIE]);
   if (!u) u = store.sessionByDevice(req.headers['x-nx-dt']);
+  if (u && store.isBanned(u)) return null;
   return u || null;
 }
 
@@ -76,7 +77,10 @@ async function handleApi(req, res, url, ctx) {
     return send(res, 200, PAGES[key] || { title: key, body: '' });
   }
   if (p === '/api/emoticons') return send(res, 200, ctx.emoticons());
-  if (p === '/api/ban/check') return send(res, 200, { banned: false });
+  if (p === '/api/ban/check') {
+    const raw = store.sessionUser(parseCookies(req)[COOKIE]) || store.sessionByDevice(req.headers['x-nx-dt']);
+    return send(res, 200, { banned: !!(raw && store.isBanned(raw)) });
+  }
 
   // ---------- الجلسة ----------
   if (p === '/api/me') {
