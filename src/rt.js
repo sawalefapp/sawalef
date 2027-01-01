@@ -115,7 +115,16 @@ function attach(io, ctx) {
     socket.on('wall:list', empty({ posts: [] }));
     socket.on('wall:comments', empty([]));
     socket.on('status:list', empty([]));
-    socket.on('gift:list', empty({ gifts: [], categories: [] }));
+    socket.on('gift:list', empty({
+      enabled: true,
+      gifts: [
+        { id: 1, title: 'قلب', image: '/media/emoticon/animated/chat12-beating-heart.gif', cost: 10, secs: 3, motion: 'float' },
+        { id: 2, title: 'نجمة', image: '/media/emoticon/animated/chat12-angel.gif', cost: 25, secs: 3, motion: 'float' },
+        { id: 3, title: 'وردة', image: '/media/emoticon/animated/chat12-all-good.gif', cost: 50, secs: 4, motion: 'burst' },
+        { id: 4, title: 'تاج', image: '/media/emoticon/animated/chat12-big-grin.gif', cost: 100, secs: 5, motion: 'burst' },
+      ],
+      categories: [],
+    }));
     socket.on('rank:sheet', empty({ ranks: [], tiers: [] }));
     socket.on('style:get', empty({}));
     socket.on('mod:state', empty({}));
