@@ -204,7 +204,14 @@ function attach(io, ctx) {
           mute: mod, mmute: mod, pmute: mod, hmute: mod, ghost: staff,
           kick: staff, ban: staff, warn: mod, remove: staff, fortban: !!viewer && viewer.rank >= 100,
         },
-        until: {},
+        until: (() => {
+          const out = {};
+          if (!t) return out;
+          const muteUntil = Number(store.getSetting('mute:' + t.id, '0') || 0);
+          if (muteUntil > Date.now()) { out.mute = muteUntil; out.mmute = muteUntil; }
+          if (Number(t.banned_until || 0) > Date.now()) out.ban = Number(t.banned_until);
+          return out;
+        })(),
         warn: t ? Number(t.warnings || 0) : 0,
         remove: staff,
       };
