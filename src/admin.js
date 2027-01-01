@@ -137,9 +137,19 @@ const PARTS = {
   }),
   gifts: () => {
     let gifts = [];
-    try { gifts = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'data', 'gifts.json'), 'utf8')); } catch { gifts = []; }
-    const cats = [...new Set((gifts || []).map((g) => g.cat).filter(Boolean))];
-    return { gifts: gifts || [], categories: cats, items: gifts || [] };
+    try {
+      const raw = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'data', 'gifts.json'), 'utf8'));
+      gifts = Array.isArray(raw) ? raw : (Array.isArray(raw && raw.gifts) ? raw.gifts : []);
+    } catch { gifts = []; }
+    const names = [];
+    for (const g of gifts) {
+      const c = g && g.cat ? String(g.cat) : '';
+      if (c && !names.includes(c)) names.push(c);
+    }
+    const categories = names.map((name, i) => ({ id: i + 1, name }));
+    const byName = new Map(categories.map((c) => [c.name, c.id]));
+    const rows = gifts.map((g) => ({ ...g, catId: byName.get(String(g && g.cat ? g.cat : '')) || 0 }));
+    return { gifts: rows, categories, items: rows };
   },
   staff: () => ({ staff: [] }),
   fakes: () => ({ fakes: [] }),
