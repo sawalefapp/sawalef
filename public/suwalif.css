@@ -1,17 +1,23 @@
 /* طبقة سوالف — تعديلات فوق ستايل المرجع. */
 
-/* خط إيموجي كامل. المرجع بيعلن نطاقات الإيموجي جوه خط Noto Sans Arabic
-   من غير ما يكون فيها الجليف نفسه، فبتطلع مربعات فاضية (□□□) على الأجهزة
-   اللي ماعندهاش خط إيموجي. بنعلن نفس العيلة بنطاقات الإيموجي وبنوصّلها
-   بالخط ده، فأي مكان في الموقع بيرسم إيموجي بيتحل تلقائي. */
+/* خط إيموجي كامل معانا بدل ما نعتمد على خط الجهاز.
+   المرجع بيحط نطاقات الإيموجي جوه خط Noto Sans Arabic من غير ما الجليف
+   نفسه يكون موجود في الملف، فبتطلع مربعات فاضية (□□□). */
 @font-face {
-  font-family: "Noto Sans Arabic";
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
+  font-family: "Suwalif Emoji";
   src: url(/fonts/noto-emoji.woff2) format("woff2");
-  unicode-range: U+203C, U+2049, U+2122, U+2139, U+231A-231B, U+2328, U+23CF-23FA,
-    U+24C2, U+25AA-25AB, U+25B6, U+25C0, U+25FB-25FE, U+2600-27BF, U+2934-2935,
-    U+2B05-2B07, U+2B1B-2B1C, U+2B50, U+2B55, U+3030, U+303D, U+3297, U+3299,
-    U+FE0F, U+200D, U+1F000-1FAFF;
+  font-display: swap;
+}
+
+/* الإيموجي بيتحط أول عيلة الخط، فلو الحرف إيموجي بيتاخد من خطنا،
+   ولو عربي أو لاتيني بيكمّل على الخطوط اللي بعده عادي. */
+:root, body {
+  --font: "Suwalif Emoji", "Noto Sans Arabic", "SF Arabic", "SF Pro Text", Arial, sans-serif;
+  --pm-type: "Suwalif Emoji", -apple-system, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Noto Sans Arabic", Arial, sans-serif;
+}
+
+.shx-art, .shx-art *,
+.shx-card, .shx-card *, .shx-home, .shx-home *,
+.zgeq, .zgeq * {
+  font-family: "Suwalif Emoji", Vazirmatn, "Noto Sans Arabic", Tahoma, sans-serif !important;
 }
