@@ -45,6 +45,30 @@
     row.dataset.swMrank = '1';
   }
 
+  // ضبط السنتر رأسياً: مركز أيقونة الرتبة = مركز سطر الاسم بالظبط
+  function alignRow(row) {
+    if (!row || !row.querySelector) return;
+    const holder = row.querySelector('.sw-rank');
+    if (!holder) return;
+    const img = holder.querySelector('img');
+    const name = row.querySelector('.mname bdi, .mname, .uname bdi, .uname, bdi');
+    if (!img || !name) return;
+    holder.style.transform = '';
+    const nb = name.getBoundingClientRect();
+    const ib = img.getBoundingClientRect();
+    if (!nb.height || !ib.height) return;
+    const delta = (nb.top + nb.height / 2) - (ib.top + ib.height / 2);
+    holder.dataset.swDelta = delta.toFixed(2);
+    if (Math.abs(delta) > 0.25) holder.style.transform = 'translateY(' + delta.toFixed(2) + 'px)';
+  }
+  function alignAll() {
+    document.querySelectorAll('.mbody, .msg, .mline1, [class*="rk-"]').forEach(alignRow);
+  }
+  let alignTimer = null;
+  const scheduleAlign = () => { clearTimeout(alignTimer); alignTimer = setTimeout(alignAll, 60); };
+  window.addEventListener('resize', scheduleAlign);
+  window.addEventListener('load', () => setTimeout(alignAll, 300));
+
   function sweep(root) {
     const doc = root || document;
     doc.querySelectorAll('.msg').forEach(fixRow);
@@ -54,11 +78,13 @@
   }
   const start = () => {
     sweep(document);
+    setTimeout(alignAll, 400);
     const obs = new MutationObserver((list) => {
       for (const m of list) for (const n of m.addedNodes) {
         if (n.nodeType !== 1) continue;
         sweep(n);
       }
+      scheduleAlign();
     });
     obs.observe(document.body, { childList: true, subtree: true });
   };
