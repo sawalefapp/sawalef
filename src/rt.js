@@ -499,7 +499,7 @@ function attach(io, ctx) {
       for (const sk of targetSockets) sk.emit('gift:received', payload);
       const roomId = Number(socket.data.active) || 1;
       const msg = store.addMessage({ roomId, userId: sender.id, kind: 'gift', text: `${gift.title} ×${n}` });
-      const withGift = { ...msg, gift: { giftId: gift.id, title: gift.title, image: gift.image, qty: n, from: { id: sender.id, name: sender.name }, to: { id: target.id, name: target.name } } };
+      const withGift = { ...msg, gift: { giftId: gift.id, title: gift.title, image: gift.image, qty: n, from: publicUser(store.userById(sender.id)), to: publicUser(store.userById(target.id)) } };
       io.to('room:' + roomId).emit('msg:new', withGift);
       reply(cb, { ok: true, gold: from.gold });
     });
