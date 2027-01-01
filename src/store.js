@@ -136,6 +136,12 @@ for (const sql of [
   "ALTER TABLE users ADD COLUMN ban_reason TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE users ADD COLUMN warnings INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE rooms ADD COLUMN sort INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE users ADD COLUMN about TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE users ADD COLUMN age INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE users ADD COLUMN country TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT 'ar'",
+  "ALTER TABLE users ADD COLUMN relation TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE users ADD COLUMN cover TEXT NOT NULL DEFAULT ''",
 ]) { try { db.exec(sql); } catch { /* العمود موجود */ } }
 
 // بذور الغرف مرة واحدة
@@ -659,4 +665,35 @@ const raw = () => db;
 
 const takeDirty = () => { const d = _dirty; _dirty = false; return d; };
 
-module.exports = { store, publicUser, rankKeyFor, hash, snapshot, restore, isEmpty, takeDirty, raw };
+// شكل الملف الشخصي اللي الواجهة بتقراه (نفس شكل profile:get و/api/profile)
+function profilePayload(row, viewerId, online = false) {
+  if (!row) return null;
+  const u = publicUser(row);
+  return {
+    user: {
+      ...u,
+      country: row.country || null,
+      color: row.title_color || null,
+      mood: row.title || '',
+      pbg: null,
+    },
+    cover: row.cover || null,
+    online: !!online,
+    liked: false,
+    canLike: row.id !== viewerId,
+    likes: 0,
+    music: null,
+    about: row.about || '',
+    hidden: { seen: false, age: false, gender: false, gifts: false, location: false },
+    age: Number(row.age || 0) || null,
+    relation: row.relation || null,
+    language: row.language || 'ar',
+    joined: row.created_at ? Math.floor(row.created_at / 1000) : null,
+    lastSeen: row.last_seen ? Math.floor(row.last_seen / 1000) : null,
+    rooms: [],
+    gifts: [],
+    paused: false,
+  };
+}
+
+module.exports = { store, publicUser, rankKeyFor, hash, snapshot, restore, isEmpty, takeDirty, raw, profilePayload };

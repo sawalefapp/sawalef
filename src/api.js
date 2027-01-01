@@ -1,7 +1,7 @@
 'use strict';
 /* واجهة REST — نفس مسارات وأشكال الواجهة. */
 const crypto = require('node:crypto');
-const { store, publicUser } = require('./store');
+const { store, publicUser, profilePayload } = require('./store');
 const { SITE, PAGES } = require('./config');
 
 const COOKIE = 'nx_sid';
@@ -145,7 +145,29 @@ async function handleApi(req, res, url, ctx) {
   if (p === '/api/profile' || p.startsWith('/api/profile/')) {
     const u = currentUser(req);
     if (!u) return send(res, 401, { error: 'unauthorized' });
-    return send(res, 200, { user: publicUser(u), avatars: [], pictures: [] });
+    if (method === 'POST' || method === 'PATCH' || method === 'PUT') {
+      const body = await readJson(req);
+      const db = store.raw();
+      const patch = {};
+      if (body.name !== undefined) {
+        const nm = String(body.name || '').trim().slice(0, 40);
+        if (nm) { patch.name = nm; patch.name_lower = nm.toLowerCase(); }
+      }
+      if (body.about !== undefined) patch.about = String(body.about || '').slice(0, 500);
+      if (body.age !== undefined) patch.age = Math.max(0, Math.min(120, Math.trunc(Number(body.age) || 0)));
+      if (body.gender !== undefined) patch.gender = Math.trunc(Number(body.gender) || 1);
+      if (body.country !== undefined) patch.country = String(body.country || '').slice(0, 4);
+      if (body.language !== undefined) patch.language = String(body.language || 'ar').slice(0, 8);
+      if (body.relation !== undefined) patch.relation = String(body.relation || '').slice(0, 20);
+      if (body.avatar !== undefined) patch.avatar = String(body.avatar || '').slice(0, 200);
+      if (body.cover !== undefined) patch.cover = String(body.cover || '').slice(0, 200);
+      const cols = Object.keys(patch);
+      if (cols.length) {
+        db.prepare(`UPDATE users SET ${cols.map((c) => c + ' = ?').join(', ')} WHERE id = ?`).run(...cols.map((c) => patch[c]), u.id);
+      }
+      return send(res, 200, profilePayload(store.userById(u.id), u.id, true));
+    }
+    return send(res, 200, profilePayload(u, u.id, true));
   }
   if (p === '/api/privacy') {
     const u = currentUser(req);

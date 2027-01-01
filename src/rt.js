@@ -278,36 +278,12 @@ function attach(io, ctx) {
     // فلو الحدث مش موجود الصفحة تفضل فاضية/سبينر للأبد.
     const PROFILE_LIKES = ctx.profileLikes || (ctx.profileLikes = new Map()); // toId -> Set(userId)
     const secs = (ms) => (ms ? Math.floor(Number(ms) / 1000) : null);
-    const profilePayload = (targetId, viewerId) => {
+    const profilePayloadFor = (targetId, viewerId) => {
       const row = store.userById(Number(targetId));
       if (!row) return null;
+      const base = require('./store').profilePayload(row, viewerId, (ctx.socketsFor(row.id) || []).length > 0);
       const likes = PROFILE_LIKES.get(row.id) || new Set();
-      const u = publicUser(row);
-      return {
-        user: {
-          ...u,
-          country: null,
-          color: row.title_color || null,
-          mood: row.title || '',
-          pbg: null,
-        },
-        cover: null,
-        online: (ctx.socketsFor(row.id) || []).length > 0,
-        liked: likes.has(viewerId),
-        canLike: row.id !== viewerId,
-        likes: likes.size,
-        music: null,
-        about: '',
-        hidden: { seen: false, age: false, gender: false, gifts: false, location: false },
-        age: null,
-        relation: null,
-        language: 'ar',
-        joined: secs(row.created_at),
-        lastSeen: secs(row.last_seen),
-        rooms: [],
-        gifts: [],
-        paused: false,
-      };
+      return { ...base, liked: likes.has(viewerId), likes: likes.size };
     };
     socket.on('mod:apply', ({ targetId, action, undo, minutes, reason } = {}, cb) => {
       const u = me();
@@ -361,7 +337,7 @@ function attach(io, ctx) {
     });
 
     socket.on('profile:get', ({ userId } = {}, cb) => {
-      const data = profilePayload(userId, socket.data.userId);
+      const data = profilePayloadFor(userId, socket.data.userId);
       if (!data) return fail(cb, 'user_not_found');
       return reply(cb, data);
     });
