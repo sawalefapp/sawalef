@@ -176,8 +176,17 @@ function ensureAdmin() {
   console.log(`admin: created bootstrap account "${created.name}" (rank 100)`);
 }
 
-server.listen(PORT, () => {
-  ensureAdmin();
-  console.log(`sawalef v2 listening on ${PORT} · site="${SITE.title}" · ${JSON.stringify(store.counts())}`);
-  bootPersistence().catch((err) => console.error('persistence boot failed:', err && err.message));
+server.listen(PORT, async () => {
+  console.log(`sawalef v2 listening on ${PORT} · site="${SITE.title}"`);
+  try {
+    // الاسترجاع الأول، وبعده إنشاء حساب الإدارة — العكس كان بيخلّي القاعدة "مش فاضية"
+    // فيتخطى الاسترجاع كله (وده اللي ضيّع الجلسات بعد الريستارت).
+    await bootPersistence();
+    ensureAdmin();
+    await d1.save('state', snapshot()).catch(() => {});
+  } catch (err) {
+    console.error('persistence boot failed:', err && err.message);
+    ensureAdmin();
+  }
+  console.log('counts', JSON.stringify(store.counts()));
 });
