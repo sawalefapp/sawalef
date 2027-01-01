@@ -58,6 +58,7 @@ function attach(io, ctx) {
       const room = store.roomById(Number(roomId));
       if (!room) return fail(cb, 'room_not_found');
       const u = me();
+      if (Number(store.getSetting('kick:' + u.id, '0') || 0) > Date.now()) return fail(cb, 'kicked');
       if (room.mic_rank > u.rank) return fail(cb, 'room_access');
       if (socket.data.rooms.size >= (SITE.maxRooms || 3) && !socket.data.rooms.has(room.id)) return fail(cb, 'rooms_max');
       socket.data.rooms.add(room.id);
@@ -301,7 +302,9 @@ function attach(io, ctx) {
       const target = store.userById(id);
       if (!target) return fail(cb, 'user_not_found');
       if (action === 'kick') {
-        for (const sk of byUser.get(id) || []) sk.emit('mod:kicked', { by: u.name, reason: reason || '' });
+        const mins = Math.max(1, Math.trunc(Number(minutes) || 10));
+        store.setSetting('kick:' + id, String(Date.now() + mins * 60000));
+        for (const sk of byUser.get(id) || []) sk.emit('mod:kicked', { by: u.name, reason: reason || '', minutes: mins });
         for (const sk of byUser.get(id) || []) sk.disconnect(true);
       } else if (action === 'mute' || action === 'ban' || action === 'warn') {
         if (action === 'ban') {
