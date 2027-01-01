@@ -53,9 +53,17 @@ module.exports = {
       this.lastPost.set(key, now());
     }
 
+    // وسائط: لازم تكون مرفوعة بنفس الحساب
+    let media = null;
+    const mediaId = String(msg.media || '');
+    if (mediaId) {
+      const m = this.store.getMedia(mediaId);
+      if (m && m.owner_id === s.uid) media = { id: m.id, kind: m.kind, name: m.name, size: m.size };
+    }
+
     const raw = typeof msg.body === 'string' ? msg.body : '';
     const body = cleanText(raw, this.maxLen);
-    if (!body) return s.error('empty', 'الرسالة فاضية.');
+    if (!body && !media) return s.error('empty', 'الرسالة فاضية.');
     if (Array.from(raw).length > this.maxLen) return s.error('too_long', `الحد الأقصى ${this.maxLen} حرف.`);
 
     // رد مرتبط: لازم الرسالة الأصلية تكون في نفس الغرفة ولسه موجودة.
@@ -77,6 +85,10 @@ module.exports = {
       reply_to: reply ? reply.id : null,
       reply_nick: reply ? reply.nick : '',
       reply_body: reply ? reply.body : '',
+      media_id: media ? media.id : null,
+      media_kind: media ? media.kind : '',
+      media_name: media ? media.name : '',
+      media_size: media ? media.size : 0,
     });
     this.broadcastRoom(room.id, 'msg', { room: room.id, message });
     this.bus.emit('message', message, s, room);

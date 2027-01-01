@@ -291,6 +291,73 @@
     document.head.appendChild(st);
   })();
 
+  // ---------- الوسائط (صور/ملفات) ----------
+  function downscaleImage(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        const max = 1280;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * scale));
+        c.height = Math.max(1, Math.round(img.height * scale));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+      img.src = url;
+    });
+  }
+
+  function readAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = reject;
+      r.readAsDataURL(file);
+    });
+  }
+
+  async function uploadMedia(file) {
+    let dataUrl;
+    try {
+      dataUrl = /^image\//.test(file.type) ? await downscaleImage(file) : await readAsDataUrl(file);
+    } catch {
+      toast('مش قادر أقرا الملف ده', true);
+      return null;
+    }
+    const comma = dataUrl.indexOf(',');
+    const mime = dataUrl.slice(5, dataUrl.indexOf(';'));
+    const data = dataUrl.slice(comma + 1);
+    const res = await fetch('/api/upload', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: file.name || 'file', mime, data }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(j.message || 'الرفع فشل', true); return null; }
+    return j.media;
+  }
+
+  function attachFile() {
+    const fi = document.querySelector('.c-input input[type=file]') || document.querySelector('input[type=file]');
+    if (!fi) { toast('مفيش زر رفع في الشاشة دي', true); return; }
+    fi.click();
+  }
+
+  async function handlePickedFile(file) {
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) { toast('الملف كبير أوي (الحد ٨ ميجا قبل الضغط)', true); return; }
+    toast('بيرفع…');
+    const media = await uploadMedia(file);
+    if (!media) return;
+    const payload = { type: 'msg', room: S.room.id, body: '', media: media.id };
+    if (S.reply) payload.replyTo = S.reply.id;
+    if (send(payload)) clearReply();
+  }
+
   // ---------- رسائل السيرفر ----------
   const HANDLERS = {
     hello(msg) {
@@ -908,6 +975,17 @@
             nameNode,
             el('span', { class: 'z57q', text: ':' }),
             el('span', { class: 'mtext', text: (m.deleted ? 'تم حذف الرسالة' : m.body) })),
+          m.media && !m.deleted ? (
+            m.media.kind === 'image'
+              ? el('a', { class: 'm-media', href: '/media/' + m.media.id, target: '_blank', rel: 'noopener',
+                  onclick: (e) => e.stopPropagation() },
+                  el('img', { src: '/media/' + m.media.id, alt: m.media.name || 'صورة', loading: 'lazy' }))
+              : el('a', { class: 'm-file', href: '/media/' + m.media.id, target: '_blank', rel: 'noopener', download: m.media.name || '',
+                  onclick: (e) => e.stopPropagation() },
+                  el('span', { class: 'mf-ic', html: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/></svg>' }),
+                  el('b', { text: m.media.name || 'ملف' }),
+                  el('i', { text: Math.max(1, Math.round((m.media.size || 0) / 1024)) + ' ك.ب' }))
+          ) : null,
           m.reply ? el('button', { type: 'button', class: 'mreply', title: 'الرسالة الأصلية',
             onclick: (e) => { e.stopPropagation(); scrollToMessage(m.reply.id); } },
             el('b', { text: m.reply.nick }),
@@ -1727,7 +1805,12 @@
     });
 
     click($('#btnEmoji'), (e) => { e.stopPropagation(); toggleEmoji($('#btnEmoji')); });
-    click($('#btnPlus'), () => openMenu());
+    click($('#btnPlus'), (e) => { e.preventDefault(); attachFile(); });
+    document.querySelectorAll('[aria-label="المزيد"], #camTool').forEach((b) => {
+      b.addEventListener('click', (e) => { e.preventDefault(); attachFile(); });
+    });
+    const fi = document.querySelector('.c-input input[type=file]');
+    if (fi) fi.addEventListener('change', () => { const f = fi.files && fi.files[0]; fi.value = ''; handlePickedFile(f); });
     click($('#btnMic'), () => toast('الصوت في المرحلة الجاية'));
     click($('#btnApps'), () => toast('ألوان الكتابة في المرحلة الجاية'));
     click($('#btnRocket'), () => toast('الرسالة الصاروخية في المرحلة الجاية'));

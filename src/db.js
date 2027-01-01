@@ -94,6 +94,22 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 CREATE INDEX IF NOT EXISTS idx_notifs_uid ON notifications (identity_id, id);
 
+CREATE TABLE IF NOT EXISTS media (
+  id         TEXT PRIMARY KEY,
+  owner_id   TEXT NOT NULL,
+  kind       TEXT NOT NULL DEFAULT 'image',
+  mime       TEXT NOT NULL,
+  name       TEXT NOT NULL DEFAULT '',
+  size       INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS media_chunks (
+  media_id TEXT NOT NULL,
+  seq      INTEGER NOT NULL,
+  data     TEXT NOT NULL,
+  PRIMARY KEY (media_id, seq)
+);
+
 CREATE TABLE IF NOT EXISTS bans (
   id          TEXT PRIMARY KEY,
   identity_id TEXT,
@@ -168,6 +184,10 @@ function open(file) {
   if (!mcols.has('reply_to')) db.exec('ALTER TABLE messages ADD COLUMN reply_to INTEGER');
   if (!mcols.has('reply_nick')) db.exec("ALTER TABLE messages ADD COLUMN reply_nick TEXT NOT NULL DEFAULT ''");
   if (!mcols.has('reply_body')) db.exec("ALTER TABLE messages ADD COLUMN reply_body TEXT NOT NULL DEFAULT ''");
+  if (!mcols.has('media_id')) db.exec('ALTER TABLE messages ADD COLUMN media_id TEXT');
+  if (!mcols.has('media_kind')) db.exec("ALTER TABLE messages ADD COLUMN media_kind TEXT NOT NULL DEFAULT ''");
+  if (!mcols.has('media_name')) db.exec("ALTER TABLE messages ADD COLUMN media_name TEXT NOT NULL DEFAULT ''");
+  if (!mcols.has('media_size')) db.exec('ALTER TABLE messages ADD COLUMN media_size INTEGER NOT NULL DEFAULT 0');
   const stmt = db.prepare('INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) stmt.run(k, v);
   return db;
@@ -347,15 +367,34 @@ class Store {
   }
 
   // ---- messages ----
-  addMessage({ room_id, identity_id, nickname, body, kind = 'user', reply_to = null, reply_nick = '', reply_body = '' }) {
+  addMessage({ room_id, identity_id, nickname, body, kind = 'user', reply_to = null, reply_nick = '', reply_body = '',
+               media_id = null, media_kind = '', media_name = '', media_size = 0 }) {
     const ts = now();
-    const info = this.prep(`INSERT INTO messages(room_id, identity_id, nickname, body, kind, reply_to, reply_nick, reply_body, created_at)
-               VALUES(?,?,?,?,?,?,?,?,?)`)
-      .run(room_id, identity_id, nickname, body, kind, reply_to, reply_nick, reply_body, ts);
+    const info = this.prep(`INSERT INTO messages(room_id, identity_id, nickname, body, kind, reply_to, reply_nick, reply_body,
+               media_id, media_kind, media_name, media_size, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(room_id, identity_id, nickname, body, kind, reply_to, reply_nick, reply_body,
+        media_id, media_kind, media_name, media_size, ts);
     return {
       id: Number(info.lastInsertRowid), room: room_id, uid: identity_id, nick: nickname, body, kind, ts,
       reply: reply_to ? { id: reply_to, nick: reply_nick, body: reply_body } : null,
+      media: media_id ? { id: media_id, kind: media_kind, name: media_name, size: media_size } : null,
     };
+  }
+
+  // ---- media: الصور/الملفات بتتخزن في D1 على أجزاء صغيرة ----
+  addMedia({ id, owner_id, kind, mime, name, size, chunks }) {
+    const ts = now();
+    this.prep('INSERT INTO media(id, owner_id, kind, mime, name, size, created_at) VALUES(?,?,?,?,?,?,?)')
+      .run(id, owner_id, kind, mime, name, size, ts);
+    const st = this.prep('INSERT INTO media_chunks(media_id, seq, data) VALUES(?,?,?)');
+    chunks.forEach((c, i) => st.run(id, i, c));
+    return { id, kind, name, size };
+  }
+  getMedia(id) {
+    return this.prep('SELECT * FROM media WHERE id = ?').get(id);
+  }
+  getMediaChunks(id) {
+    return this.prep('SELECT data FROM media_chunks WHERE media_id = ? ORDER BY seq ASC').all(id).map((r) => r.data);
   }
   messagePage(roomId, before, limit = 40) {
     const rows = before
@@ -501,6 +540,7 @@ function rowToMsg(r) {
     kind: r.kind || 'user',
     deleted: !!r.deleted_at,
     reply: r.reply_to ? { id: r.reply_to, nick: r.reply_nick || '', body: r.reply_body || '' } : null,
+    media: r.media_id ? { id: r.media_id, kind: r.media_kind || 'file', name: r.media_name || '', size: r.media_size || 0 } : null,
   };
 }
 

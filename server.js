@@ -18,6 +18,8 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const LOG_FILE = process.env.LOG_FILE || path.join(DATA_DIR, 'server.log');
 const TRACE = process.env.TRACE === '1';
 const MAX_BODY = 32 * 1024;
+const MAX_UPLOAD = 3 * 1024 * 1024;      // سقف جسم الرفع (base64)
+const MEDIA_CHUNK = 32 * 1024;          // كل جزء في الداتابيز
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(path.join(DATA_DIR, 'avatars'), { recursive: true });
@@ -138,6 +140,27 @@ function serveStatic(req, res, url) {
   });
 }
 
+function readBodyLimit(req, limit, cb) {
+  let size = 0;
+  const chunks = [];
+  let done = false;
+  req.on('data', (c) => {
+    if (done) return;
+    size += c.length;
+    if (size > limit) { done = true; req.destroy(); cb('too_large'); return; }
+    chunks.push(c);
+  });
+  req.on('end', () => {
+    if (done) return;
+    const raw = Buffer.concat(chunks).toString('utf8');
+    if (!raw) return cb(null, {});
+    try {
+      const parsed = JSON.parse(raw);
+      cb(null, parsed && typeof parsed === 'object' ? parsed : {});
+    } catch { cb('bad_json'); }
+  });
+}
+
 function readBody(req, cb) {
   let size = 0;
   const chunks = [];
@@ -200,6 +223,58 @@ const server = http.createServer((req, res) => {
       });
       if (req.method === 'HEAD') return res.end();
       res.end(buf);
+    });
+    return;
+  }
+
+  // ---- الوسائط: صور/ملفات محفوظة في D1 على أجزاء ----
+  if (p.startsWith('/media/')) {
+    const id = p.slice('/media/'.length).replace(/[^A-Za-z0-9_-]/g, '');
+    const m = id && store.getMedia(id);
+    if (!m) { res.writeHead(404, SECURITY_HEADERS); res.end('not found'); return; }
+    const b64 = store.getMediaChunks(id).join('');
+    const buf = Buffer.from(b64, 'base64');
+    res.writeHead(200, {
+      ...SECURITY_HEADERS,
+      'content-type': m.mime || 'application/octet-stream',
+      'content-length': buf.length,
+      'cache-control': 'public, max-age=31536000, immutable',
+      'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(m.name || id)}`,
+    });
+    res.end(buf);
+    return;
+  }
+
+  if (p === '/api/upload' && req.method === 'POST') {
+    const identity = hub.resolveRequestIdentity(req);
+    if (!identity) {
+      res.writeHead(401, { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'no_session', message: 'سجّل الدخول الأول.' }));
+      return;
+    }
+    readBodyLimit(req, MAX_UPLOAD, (err, body) => {
+      const bad = (code, msg) => {
+        res.writeHead(code, { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ error: code, message: msg }));
+      };
+      if (err === 'too_large') return bad(413, 'الملف كبير. الحد ٢ ميجا.');
+      if (err) return bad(400, 'الطلب مش مفهوم.');
+      const data = String(body.data || '');
+      const mime = String(body.mime || '').slice(0, 80);
+      const name = String(body.name || '').slice(0, 120);
+      if (!data) return bad(400, 'مفيش ملف.');
+      if (!/^(image\/(png|jpeg|webp|gif)|application\/pdf|text\/plain)$/.test(mime)) return bad(415, 'النوع ده مش مدعوم.');
+      const buf = Buffer.from(data, 'base64');
+      if (!buf.length) return bad(400, 'الملف فاضي.');
+      if (buf.length > 2 * 1024 * 1024) return bad(413, 'الملف كبير. الحد ٢ ميجا.');
+      const chunks = [];
+      for (let i = 0; i < data.length; i += MEDIA_CHUNK) chunks.push(data.slice(i, i + MEDIA_CHUNK));
+      const id = 'm' + token(10).replace(/[^A-Za-z0-9]/g, '').slice(0, 14);
+      const kind = mime.startsWith('image/') ? 'image' : 'file';
+      store.addMedia({ id, owner_id: identity.id, kind, mime, name, size: buf.length, chunks });
+      log('upload', { uid: identity.id, kind, size: buf.length });
+      res.writeHead(201, { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: true, media: { id, kind, name, size: buf.length, url: '/media/' + id } }));
     });
     return;
   }
