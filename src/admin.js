@@ -84,7 +84,7 @@ const PARTS = {
   filters: () => ({ words: [], filters: [], items: [] }),
   licence: () => ({ licence: null, items: [], logs: [] }),
   pages: () => ({ pages: [], items: [] }),
-  radio: () => ({ stations: [], items: [] }),
+  radio: () => ({ streams: [], stations: [], items: [] }),
   stories: () => ({ stories: [], items: [] }),
 };
 
@@ -93,7 +93,7 @@ const EMPTY_PART = {
   items: [], list: [], rows: [], data: [], pending: [], verified: [], members: [], users: [], logs: [],
   rooms: [], banned: [], muted: [], ips: [], inbox: [], sales: [], gifts: [], categories: [],
   store: [], tiers: [], staff: [], fakes: [], words: [], live: [], stories: [], pages: [],
-  stations: [], filters: [], messages: [], links: [], attempts: [], bans: [], months: [], looks: [], packs: [],
+  stations: [], streams: [], filters: [], messages: [], links: [], attempts: [], bans: [], months: [], looks: [], packs: [],
   total: 0, fee: 0, count: 0,
 };
 
