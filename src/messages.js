@@ -8,8 +8,24 @@ module.exports = {
       case 'msg': this.handleMsg(s, msg); return true;
       case 'pm': this.handlePm(s, msg); return true;
       case 'pm_thread': this.handlePmThread(s, msg); return true;
+      case 'notifs': this.handleNotifs(s); return true;
+      case 'notifs_read': this.handleNotifsRead(s); return true;
       default: return false;
     }
+  },
+
+  handleNotifs(s) {
+    if (!s.uid) return s.send('notifs', { items: [], unread: 0 });
+    s.send('notifs', {
+      items: this.store.listNotifications(s.uid, 60),
+      unread: this.store.countUnreadNotifs(s.uid),
+    });
+  },
+
+  handleNotifsRead(s) {
+    if (!s.uid) return;
+    this.store.markNotifsRead(s.uid);
+    s.send('notifs', { items: this.store.listNotifications(s.uid, 60), unread: 0 });
   },
 
   handleMsg(s, msg) {
@@ -50,6 +66,7 @@ module.exports = {
       if (parent && parent.room_id === room.id && !parent.deleted_at) {
         reply = {
           id: parent.id,
+          uid: parent.identity_id,
           nick: parent.nickname,
           body: String(parent.body || '').replace(/\s+/g, ' ').slice(0, 120),
         };
@@ -63,6 +80,28 @@ module.exports = {
     });
     this.broadcastRoom(room.id, 'msg', { room: room.id, message });
     this.bus.emit('message', message, s, room);
+
+    // إشعارات: الرد على رسالتك، والمنشن باسمك
+    try {
+      if (reply && reply.uid && reply.uid !== s.uid) {
+        this.notify(reply.uid, {
+          kind: 'reply',
+          text: `${s.nick} رد على رسالتك في ${room.name}`,
+          room: room.id,
+        });
+      }
+      const mentioned = new Set();
+      for (const u of this.roomMembers.get(room.id) || []) {
+        const id = u.uid;
+        if (!id || id === s.uid || mentioned.has(id)) continue;
+        if (!u.nick || u.nick.length < 2) continue;
+        if (body.includes(u.nick)) {
+          mentioned.add(id);
+          this.notify(id, { kind: 'mention', text: `${s.nick} ذكرك في ${room.name}`, room: room.id });
+        }
+        if (mentioned.size >= 8) break;
+      }
+    } catch (err) { this.log('notify_failed', { err: String(err).slice(0, 200) }); }
     this.log('msg', { room: room.slug, uid: s.uid, len: body.length });
   },
 
@@ -84,6 +123,7 @@ module.exports = {
     });
     for (const t of targets) t.send('pm', { pm: { ...pm, mine: false } });
     s.send('pm', { pm: { ...pm, mine: true } });
+    this.notify(toUid, { kind: 'pm', text: `${s.nick}: ${body.slice(0, 80)}` });
     this.bus.emit('pm', pm, s);
     this.log('pm', { from: s.uid, to: toUid });
   },
