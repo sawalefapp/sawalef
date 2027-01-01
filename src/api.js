@@ -263,7 +263,7 @@ async function handleApi(req, res, url, ctx) {
     if (!u) return send(res, 401, { error: 'unauthorized' });
     return send(res, 200, { state: u.verified ? 'verified' : 'none' });
   }
-  if (p === '/api/shop' || (p.startsWith('/api/shop/') && p !== '/api/shop/looks')) {
+  if (p === '/api/shop' || (p.startsWith('/api/shop/') && !['/api/shop/looks', '/api/shop/frame'].includes(p))) {
     const u = currentUser(req);
     if (method === 'POST') {
       if (!u) return send(res, 401, { error: 'unauthorized' });
@@ -285,18 +285,30 @@ async function handleApi(req, res, url, ctx) {
       gifts: [],
     });
   }
+  // اختيار الإطار (المرجع بيحفظه على /api/shop/frame)
+  if (p === '/api/shop/frame' && method === 'POST') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    const body = await readJson(req);
+    const code = String(body.code || '');
+    let looks = [];
+    try { looks = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'data', 'looks.json'), 'utf8')).looks || []; } catch { /* */ }
+    if (code && !looks.some((l) => l.code === code)) return send(res, 400, { error: 'bad_look' });
+    store.setFrame(u.id, code);
+    return send(res, 200, { ok: true, current: code });
+  }
   // إطارات/لوكس البروفايل — نفس كتالوج المرجع (/api/shop/looks)
   if (p === '/api/shop/looks') {
     const u = currentUser(req);
     if (!u) return send(res, 401, { error: 'unauthorized' });
     let looks = [];
     try { looks = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'data', 'looks.json'), 'utf8')).looks || []; } catch { /* */ }
-    const current = store.getSetting('look:' + u.id, '') || '';
+    const current = u.frame || '';
     if (method === 'POST') {
       const body = await readJson(req);
       const code = String(body.code || body.look || '');
       if (code && !looks.some((l) => l.code === code)) return send(res, 400, { error: 'bad_look' });
-      store.setSetting('look:' + u.id, code);
+      store.setFrame(u.id, code);
       return send(res, 200, { ok: true, current: code, looks: looks.map((l) => ({ ...l, allowed: true })), owned: [] });
     }
     return send(res, 200, { current, looks: looks.map((l) => ({ ...l, allowed: true })), owned: [] });
