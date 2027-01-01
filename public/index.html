@@ -7,6 +7,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#e07430" />
     <link rel="icon" type="image/svg+xml" href="/sawalef-mark.svg" />
+    <script>
+      // إصدار الشات المختار بيتخزن مع العضو؛ الكوكي بيسبق الواجهة عشان النافذة ماتطلعش تاني
+      (function () {
+        try {
+          if (localStorage.getItem('codely-ver')) return;
+          var m = /(?:^|;\s*)nx_ver=(adv|basic)(?:;|$)/.exec(document.cookie || '');
+          if (m) localStorage.setItem('codely-ver', m[1]);
+        } catch (e) { /* */ }
+      })();
+    </script>
     <title>سوالف — دردشة عربية</title>
     <meta name="keywords" content="سوالف, شات, دردشة" />
     <meta name="description" content="سوالف — دردشة عربية كتابية وصوتية، بغرف ورسائل خاصة وهدايا وعضويات.">

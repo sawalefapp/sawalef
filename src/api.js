@@ -41,8 +41,11 @@ function send(res, status, obj, extraHeaders = {}) {
   res.end(body);
 }
 
-function setCookie(token) {
-  return { 'set-cookie': `${COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 24 * 3600}` };
+function setCookie(token, ver) {
+  const cookies = [`${COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 24 * 3600}`];
+  // إصدار الشات المختار بيتخزن مع العضو، وبنمرره في كوكي عشان الواجهة تفتكره قبل ما تشتغل
+  if (ver) cookies.push(`nx_ver=${ver}; Path=/; SameSite=Lax; Max-Age=${365 * 24 * 3600}`);
+  return { 'set-cookie': cookies.join('\n') };
 }
 
 async function readJson(req) {
@@ -107,7 +110,7 @@ async function handleApi(req, res, url, ctx) {
     }
     const u = existing || store.createUser({ name, gender: Number(body.gender) === 2 ? 2 : 1, isGuest: true });
     const t = store.createSession(u.id, req.headers['x-nx-dt']);
-    return send(res, 200, { user: publicUser(u) }, setCookie(t));
+    return send(res, 200, { user: publicUser(u) }, setCookie(t, u.chat_ver || ''));
   }
 
   if (p === '/api/auth/register' && method === 'POST') {
@@ -120,7 +123,7 @@ async function handleApi(req, res, url, ctx) {
     if (store.userByName(name)) return send(res, 409, { error: 'name_taken' });
     const u = store.createUser({ name, password: pw, gender: Number(body.gender) === 2 ? 2 : 1, isGuest: false });
     const t = store.createSession(u.id, req.headers['x-nx-dt']);
-    return send(res, 200, { user: publicUser(u) }, setCookie(t));
+    return send(res, 200, { user: publicUser(u) }, setCookie(t, u.chat_ver || ''));
   }
 
   if (p === '/api/auth/login' && method === 'POST') {
@@ -131,7 +134,15 @@ async function handleApi(req, res, url, ctx) {
     }
     if (store.isBanned(u)) return send(res, 403, { error: 'banned' });
     const t = store.createSession(u.id, req.headers['x-nx-dt']);
-    return send(res, 200, { user: publicUser(u) }, setCookie(t));
+    return send(res, 200, { user: publicUser(u) }, setCookie(t, u.chat_ver || ''));
+  }
+
+  if (p === '/api/me/ver' && method === 'POST') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    const body = await readJson(req);
+    const ver = store.setChatVer(u.id, String(body.ver || ''));
+    return send(res, 200, { ver }, { 'set-cookie': `nx_ver=${ver}; Path=/; SameSite=Lax; Max-Age=${365 * 24 * 3600}` });
   }
 
   if (p === '/api/auth/logout' && method === 'POST') {

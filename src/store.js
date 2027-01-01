@@ -158,6 +158,7 @@ for (const sql of [
   "ALTER TABLE users ADD COLUMN bg TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE users ADD COLUMN music TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE users ADD COLUMN wears TEXT NOT NULL DEFAULT '{}'",
+  "ALTER TABLE users ADD COLUMN chat_ver TEXT NOT NULL DEFAULT ''",
 ]) { try { db.exec(sql); } catch { /* العمود موجود */ } }
 
 // بذور الغرف مرة واحدة
@@ -215,6 +216,7 @@ function publicUser(row) {
     music: row.music || null,
     wears: (() => { try { return JSON.parse(row.wears || '{}') || {}; } catch { return {}; } })(),
     seen: Number(row.last_seen || 0),
+    chatVer: row.chat_ver || '',
     level: Number(row.level || 1),
     xp: Number(row.xp || 0),
     bubble: null,
@@ -553,6 +555,12 @@ const store = {
     const until = t && d ? Date.now() + d * 86400000 : 0;
     db.prepare('UPDATE users SET tier = ?, tier_until = ? WHERE id = ?').run(t, until, userId);
     return t;
+  },
+  setChatVer(userId, ver) {
+    touchDirty();
+    const v = ver === 'adv' ? 'adv' : ver === 'basic' ? 'basic' : '';
+    db.prepare('UPDATE users SET chat_ver = ? WHERE id = ?').run(v, userId);
+    return v;
   },
   setRank(userId, rank) {
     touchDirty();

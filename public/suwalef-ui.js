@@ -266,6 +266,15 @@
   }, true);
   window.addEventListener('load', () => { loadBgMap().then(() => setTimeout(paintBgSwatches, 800)); });
 
+  // اختيار إصدار الشات: نخزنه مع العضو على السيرفر مش في المتصفح بس
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('.zjuq') : null;
+    if (!btn) return;
+    const ver = btn.getAttribute('aria-pressed') === 'true' || /الإصدار 2/.test(btn.textContent || '') ? 'adv' : 'basic';
+    try { localStorage.setItem('codely-ver', ver); } catch { /* */ }
+    fetch('/api/me/ver', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ver }) }).catch(() => {});
+  }, true);
+
   function sweep(root) {
     const doc = root || document;
     doc.querySelectorAll('.msg').forEach(fixRow);
