@@ -70,6 +70,12 @@ const ctx = {
     return false;
   },
   emoticons() {
+    // نفس شكل المرجع: base + files + short + groups (من أصولهم)
+    try {
+      const raw = fs.readFileSync(path.join(__dirname, 'data', 'emoticons.json'), 'utf8');
+      const data = JSON.parse(raw);
+      if (data && Array.isArray(data.files) && data.files.length) return data;
+    } catch { /* fallback تحت */ }
     const dir = path.join(PUBLIC_DIR, 'media', 'emoticon');
     const files = [];
     const walk = (d, prefix) => {
