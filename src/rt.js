@@ -117,6 +117,18 @@ function attach(io, ctx) {
       reply(cb, { ok: true });
     });
 
+    // حذف العام للجميع: بيتمسح من الداتا ويتبعت room:cleared لكل اللي في الغرفة
+    socket.on('room:clear', ({ roomId } = {}, cb) => {
+      const u = me();
+      if (!u || !(u.rank >= 70)) return fail(cb, 'no_permission');
+      const id = Number(roomId || 0);
+      const room = store.roomById(id);
+      if (!room) return fail(cb, 'room_not_found');
+      store.clearRoom(id);
+      io.to('room:' + id).emit('room:cleared', { roomId: id, by: u.name });
+      return reply(cb, { roomId: id, cleared: true });
+    });
+
     socket.on('typing', ({ roomId } = {}) => {
       const u = me();
       socket.to('room:' + Number(roomId)).emit('typing', { roomId: Number(roomId), user: publicUser(u) });

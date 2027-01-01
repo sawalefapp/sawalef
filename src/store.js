@@ -306,6 +306,11 @@ const store = {
       : db.prepare('SELECT id FROM messages WHERE room_id = ? ORDER BY id DESC LIMIT ?').all(roomId, limit);
     return rows.reverse().map((r) => this.message(r.id)).filter(Boolean);
   },
+  clearRoom(roomId) {
+    touchDirty();
+    db.prepare("UPDATE messages SET deleted = 1, text = '', media = '' WHERE room_id = ?").run(roomId);
+    return true;
+  },
   removeMessage(id, byUser) {
     touchDirty();
     const m = db.prepare('SELECT * FROM messages WHERE id = ?').get(id);
