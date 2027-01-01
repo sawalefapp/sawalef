@@ -153,22 +153,30 @@ class Journal {
     if (!rows.length) return 0;
     const iSql = 0, iArgs = 1;
     let n = 0;
+    const skipped = [];
     db.exec('BEGIN');
-    try {
-      for (const row of rows) {
-        const sql = row[iSql];
-        const raw = row[iArgs];
-        if (!sql) continue;
-        const args = raw ? JSON.parse(raw) : [];
+    for (const row of rows) {
+      const sql = row[iSql];
+      const raw = row[iArgs];
+      if (!sql) continue;
+      let args = [];
+      try { args = raw ? JSON.parse(raw) : []; } catch { skipped.push('bad-args'); continue; }
+      try {
         db.prepare(sql).run(...args);
         n += 1;
+      } catch (err) {
+        const msg = String((err && err.message) || err);
+        // A journal is append-only: the same row can legitimately appear twice
+        // (two boots before the first replay, a retried flush). A duplicate must
+        // never stop the site from booting — skip it and say so.
+        if (/UNIQUE constraint failed/i.test(msg)) { skipped.push(msg.slice(0, 120)); continue; }
+        db.exec('ROLLBACK');
+        log('journal_replay_failed', { err: msg.slice(0, 300), applied: n });
+        throw err;
       }
-      db.exec('COMMIT');
-    } catch (err) {
-      db.exec('ROLLBACK');
-      log('journal_replay_failed', { err: String(err).slice(0, 300), applied: n });
-      throw err;
     }
+    db.exec('COMMIT');
+    if (skipped.length) log('journal_replay_skipped', { count: skipped.length, first: skipped.slice(0, 3) });
     return n;
   }
 }
