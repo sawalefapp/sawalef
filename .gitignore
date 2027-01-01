@@ -5,3 +5,4 @@ shot*.js
 netlog.js
 probe*.js
 t1.js
+build-info.json

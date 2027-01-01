@@ -11,6 +11,22 @@ const { attach } = require('./src/rt');
 const { handleAdmin } = require('./src/admin');
 const { SITE } = require('./src/config');
 
+// معلومات النسخة اللي اللينك شغال عليها — بتتكتب وقت البناء في build-info.json
+function buildInfo() {
+  try {
+    const raw = require('fs').readFileSync(require('path').join(__dirname, 'build-info.json'), 'utf8');
+    const j = JSON.parse(raw);
+    return { commit: j.commit || 'unknown', built_at: j.built_at || null, branch: j.branch || null };
+  } catch {
+    return {
+      commit: (process.env.RENDER_GIT_COMMIT || 'unknown').slice(0, 7),
+      built_at: new Date(Date.now() - Math.round(process.uptime() * 1000)).toISOString(),
+      branch: process.env.RENDER_GIT_BRANCH || null,
+    };
+  }
+}
+
+
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
@@ -111,7 +127,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
   try {
     if (url.pathname === '/api/health') {
-      return send(res, 200, { ok: true, ...store.counts(), uptime: Math.round(process.uptime()) });
+      return send(res, 200, { ok: true, ...buildInfo(), ...store.counts(), uptime: Math.round(process.uptime()) });
     }
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url, ctx);
     if (serveStatic(req, res, url)) return;
