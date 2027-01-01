@@ -268,6 +268,22 @@
   function helloAccount() { send({ type: 'hello', mode: 'account' }); }
   function helloGuest() { if (S.guest) send({ type: 'hello', mode: 'guest', ...S.guest }); }
 
+  // صفحة المرجع مش بتحمّل style.css بتاعنا، فحاويات النوافذ محتاجة ستايل هنا.
+  (function ensureOverlayCss() {
+    if (document.getElementById('overlay-css')) return;
+    const st = document.createElement('style');
+    st.id = 'overlay-css';
+    st.textContent = `
+      .modal-root{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:12px;background:rgba(40,26,16,.45)}
+      .modal-root.on{display:flex}
+      .modal-root .modal-card{max-height:86dvh;overflow:auto}
+      .sheet-root{position:fixed;inset:0;z-index:130;display:none;align-items:flex-end;justify-content:center;background:rgba(40,26,16,.45)}
+      .sheet-root.on{display:flex}
+      .sheet-root .sheet{width:100%;max-width:420px;background:#fff;border-radius:16px 16px 0 0;padding:14px}
+    `;
+    document.head.appendChild(st);
+  })();
+
   // ---------- رسائل السيرفر ----------
   const HANDLERS = {
     hello(msg) {
