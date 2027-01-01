@@ -611,10 +611,10 @@ function isEmpty() {
 
 function restore(snap) {
   if (!snap || !Array.isArray(snap.users)) return false;
-  const insUser = db.prepare(`INSERT OR REPLACE INTO users (id,name,name_lower,password_hash,gender,rank,rank_key,avatar,is_guest,gold,ruby,tier,verified,hidden,title,title_color,pm_mode,created_at,last_seen)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
-  const insRoom = db.prepare(`INSERT OR REPLACE INTO rooms (id,name,description,topic,icon,kind,mics,mic_on,mic_seats,mic_rank,mic_style,songs,cast,cast_start,cast_watch,max_users,pinned,access,locked)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  const insUser = db.prepare(`INSERT OR REPLACE INTO users (id,name,name_lower,password_hash,gender,rank,rank_key,avatar,is_guest,gold,ruby,tier,verified,hidden,title,title_color,pm_mode,created_at,last_seen,banned_until,ban_reason,warnings)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  const insRoom = db.prepare(`INSERT OR REPLACE INTO rooms (id,name,description,topic,icon,kind,mics,mic_on,mic_seats,mic_rank,mic_style,songs,cast,cast_start,cast_watch,max_users,pinned,access,locked,sort)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   const insMsg = db.prepare(`INSERT OR REPLACE INTO messages (id,room_id,user_id,kind,text,media,reply_id,ts,deleted) VALUES (?,?,?,?,?,?,?,?,?)`);
   const insFriend = db.prepare('INSERT OR REPLACE INTO friends (user_id,peer_id,state,by_id,ts) VALUES (?,?,?,?,?)');
   const insIgnore = db.prepare('INSERT OR REPLACE INTO ignores (user_id,peer_id,ts) VALUES (?,?,?)');
@@ -624,8 +624,8 @@ function restore(snap) {
   const insSess = db.prepare(`INSERT OR REPLACE INTO sessions (token,user_id,device,created_at,expires_at) VALUES (?,?,?,?,?)`);
   db.exec('BEGIN');
   try {
-    for (const u of snap.users || []) insUser.run(u.id, u.name, u.name_lower, u.password_hash, u.gender, u.rank, u.rank_key, u.avatar, u.is_guest, u.gold, u.ruby, u.tier, u.verified, u.hidden, u.title, u.title_color, u.pm_mode || 'all', u.created_at, u.last_seen);
-    for (const r of snap.rooms || []) insRoom.run(r.id, r.name, r.description, r.topic, r.icon, r.kind, r.mics, r.mic_on, r.mic_seats, r.mic_rank, r.mic_style, r.songs, r.cast, r.cast_start, r.cast_watch, r.max_users, r.pinned, r.access, r.locked);
+    for (const u of snap.users || []) insUser.run(u.id, u.name, u.name_lower, u.password_hash, u.gender, u.rank, u.rank_key, u.avatar, u.is_guest, u.gold, u.ruby, u.tier, u.verified, u.hidden, u.title, u.title_color, u.pm_mode || 'all', u.created_at, u.last_seen, Number(u.banned_until || 0), u.ban_reason || '', Number(u.warnings || 0));
+    for (const r of snap.rooms || []) insRoom.run(r.id, r.name, r.description, r.topic, r.icon, r.kind, r.mics, r.mic_on, r.mic_seats, r.mic_rank, r.mic_style, r.songs, r.cast, r.cast_start, r.cast_watch, r.max_users, r.pinned, r.access, r.locked, Number(r.sort || 0));
     for (const m of snap.messages || []) insMsg.run(m.id, m.room_id, m.user_id, m.kind, m.text, m.media, m.reply_id, m.ts, m.deleted);
     for (const f of snap.friends || []) insFriend.run(f.user_id, f.peer_id, f.state, f.by_id, f.ts);
     for (const g of snap.ignores || []) insIgnore.run(g.user_id, g.peer_id, g.ts);
