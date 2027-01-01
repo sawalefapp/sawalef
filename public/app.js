@@ -24,6 +24,7 @@
   }
 
   const S = {
+    reply: null,
     ws: null,
     ready: false,
     me: null,
@@ -640,7 +641,9 @@
       const input = $('#msgInput');
       const text = input.value.trim();
       if (!text || !S.room) return;
-      if (send({ type: 'msg', room: S.room.id, body: text })) input.value = '';
+      const payload = { type: 'msg', room: S.room.id, body: text };
+    if (S.reply) payload.replyTo = S.reply.id;
+    if (send(payload)) { input.value = ''; clearReply(); }
     });
 
     guard('#emojiBtn', toggleEmoji);
@@ -854,7 +857,11 @@
           el('div', { class: 'z59q' },
             nameNode,
             el('span', { class: 'z57q', text: ':' }),
-            el('span', { class: 'mtext', text: (m.deleted ? 'تم حذف الرسالة' : m.body) }))),
+            el('span', { class: 'mtext', text: (m.deleted ? 'تم حذف الرسالة' : m.body) })),
+          m.reply ? el('button', { type: 'button', class: 'mreply', title: 'الرسالة الأصلية',
+            onclick: (e) => { e.stopPropagation(); scrollToMessage(m.reply.id); } },
+            el('b', { text: m.reply.nick }),
+            el('span', { text: ': ' + String(m.reply.body || '').slice(0, 80) })) : null),
         el('span', { class: 'z5cq' },
           el('span', { class: 'z5hq', text: fmtTime(m.ts) }),
           el('button', { type: 'button', class: 'z5dq', 'aria-label': 'خيارات الرسالة', title: 'خيارات الرسالة',
@@ -1108,7 +1115,7 @@
   }
 
   function scrollToMessage(id) {
-    const node = $(`.msg-row[data-id="${id}"]`, $('#messages'));
+    const node = $(`.msg-row[data-id="${id}"], .msg[data-id="${id}"]`, $('#messages'));
     if (!node) return;
     node.scrollIntoView({ block: 'center', behavior: 'smooth' });
     node.style.transition = 'background .3s';
@@ -1197,14 +1204,45 @@
   const isMod = () => ['owner', 'mod', 'admin'].includes(S.myRole);
   const isOwner = () => ['owner', 'admin'].includes(S.myRole);
 
+  // الرد المرتبط: بنمسك رقم الرسالة الأصلية، والسيرفر بيربط الرد بيها.
   function replyTo(m) {
-    const quote = `↳ ${m.nick}: ${m.body.replace(/\s+/g, ' ').slice(0, 60)}`;
+    S.reply = {
+      id: m.id,
+      nick: m.nick,
+      body: String(m.body || '').replace(/\s+/g, ' ').slice(0, 120),
+    };
+    renderReplyBar();
     const input = $('#msgInput');
-    input.value = (input.value ? input.value + '\n' : '') + quote + '\n';
-    input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
-    toast('اتكتب الاقتباس في صندوق الرسالة — كمّل ردك.');
+    if (input) input.focus();
+    toast('اكتب ردك — هيتبعت مربوط بالرسالة.');
   }
+
+  function replyBarNode() {
+    let bar = $('#replyBar');
+    if (bar) return bar;
+    const input = $('#msgInput');
+    const host = input && input.closest('.c-input');
+    if (!host || !host.parentElement) return null;
+    bar = el('div', { class: 'reply-bar', id: 'replyBar' });
+    host.parentElement.insertBefore(bar, host);
+    return bar;
+  }
+
+  function renderReplyBar() {
+    const bar = replyBarNode();
+    if (!bar) return;
+    if (!S.reply) { bar.replaceChildren(); bar.classList.remove('on'); return; }
+    bar.classList.add('on');
+    bar.replaceChildren(
+      el('span', { class: 'reply-ic', html: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3 2.5 6.5 6 10M2.5 6.5h6a4 4 0 0 1 4 4v2"></path></svg>' }),
+      el('span', { class: 'reply-txt' },
+        el('b', { text: 'رد على ' + S.reply.nick }),
+        el('span', { text: S.reply.body.slice(0, 70) })),
+      el('button', { type: 'button', class: 'reply-x', 'aria-label': 'إلغاء الرد', text: '×',
+        onclick: () => { S.reply = null; renderReplyBar(); } }));
+  }
+
+  function clearReply() { S.reply = null; renderReplyBar(); }
 
   function openMessageSheet(m) {
     if (!S.room) return;
@@ -1603,9 +1641,12 @@
     if (!input || !S.room) return;
     const text = input.value.trim();
     if (!text) return;
-    if (send({ type: 'msg', room: S.room.id, body: text })) {
+    const payload = { type: 'msg', room: S.room.id, body: text };
+    if (S.reply) payload.replyTo = S.reply.id;
+    if (send(payload)) {
       input.value = '';
       input.style.height = '';
+      clearReply();
       pinBottom($('#messages .c-msgs') || $('#messages'));
     }
   }
