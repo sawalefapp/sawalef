@@ -320,7 +320,15 @@
       renderTopbar();
       renderEntry();
       renderLobby();
-      showView('lobby');
+      // زي المرجع: أول ما تدخل تكون جوّه الغرفة الافتراضية، مش في ردهة الغرف
+      const def = (S.settings && S.settings.default_room) || 'general';
+      const first = (S.rooms || []).find((r) => r.slug === def) || (S.rooms || []).find((r) => !r.locked) || (S.rooms || [])[0];
+      if (first && !first.locked) {
+        joinRoom(first.slug);
+        showView('chat');
+      } else {
+        showView('lobby');
+      }
       if (S.lastRoom && S.rooms.some((r) => r.slug === S.lastRoom)) {
         // رجوع سريع للغرفة الأخيرة بعد إعادة الاتصال
         if (S.room) joinRoom(S.lastRoom);
@@ -1753,7 +1761,9 @@
       renderTopbar();
       connect({ mode: 'account' });
     } else {
-      connect();
+      // زائر جديد: يدخل على طول باسم مؤقت، زي موقع المرجع، من غير شاشة انتظار
+      if (!S.guest) S.guest = { nickname: '', gender: 'x', color: S.colors[0] };
+      connect({ mode: 'guest' });
     }
   }
 
