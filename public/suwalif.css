@@ -163,3 +163,29 @@ body:not(.in-chat) #root{display:none}
 .sheet-root { position: fixed; inset: 0; z-index: 130; display: none; align-items: flex-end; justify-content: center; background: rgba(40, 26, 16, .45); }
 .sheet-root.on { display: flex; }
 .sheet-root .sheet { width: 100%; max-width: 420px; background: #fff; border-radius: 16px 16px 0 0; padding: 14px; }
+
+/* ---------- ردهة الغرف (شاشتنا، مالهاش ستايل في ملف المرجع) ---------- */
+#lobbyView { min-height: 100dvh; background: #eef3f0; padding: 24px 16px 40px; }
+.lobby-wrap { max-width: 960px; margin: 0 auto; }
+.lobby-card { background: #fff; border: 1px solid #dde7e1; border-radius: 18px; padding: 22px; box-shadow: 0 10px 30px rgba(16, 64, 42, .06); }
+.lobby-head h1 { margin: 0 0 6px; font-size: 24px; color: #17452f; }
+.lobby-head p { margin: 0 0 16px; color: #6b7f74; font-size: 14px; }
+.lobby-search { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.lobby-search input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid #d8e4dc; border-radius: 10px; font: inherit; background: #f7faf8; }
+.lobby-search .sb-ico { color: #7d938a; }
+.room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.room-card { border: 1px solid #e2ece6; border-radius: 14px; padding: 14px; background: #fbfdfc; display: flex; flex-direction: column; gap: 12px; }
+.room-card-top { display: flex; gap: 12px; align-items: flex-start; }
+.room-card-top h3 { margin: 0 0 4px; font-size: 16px; color: #17452f; display: flex; align-items: center; gap: 6px; }
+.room-card-top p { margin: 0; font-size: 13px; color: #6b7f74; }
+.room-card-top .pin { font-size: 10px; font-weight: 400; color: #8aa094; background: #eef4f0; border-radius: 6px; padding: 1px 6px; }
+.room-icon { width: 40px; height: 40px; border-radius: 12px; background: #e8f3ec; color: #1c7a4d; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+.room-icon.alt { background: #fdeee6; color: #d4692e; }
+.room-card-foot { display: flex; align-items: center; gap: 10px; }
+.online-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #5f7569; }
+.online-badge i { width: 7px; height: 7px; border-radius: 50%; background: #22b573; display: inline-block; }
+.online-badge b { font-weight: 600; }
+.locked-badge { font-size: 11px; color: #b3541e; background: #fdeee6; border-radius: 6px; padding: 2px 7px; }
+.enter-btn { margin-inline-start: auto; border: 0; background: #127a4b; color: #fff; border-radius: 10px; padding: 8px 14px; font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.enter-btn:hover { background: #0f6a41; }
+@media (max-width: 640px) { #lobbyView { padding: 12px 10px 24px; } .lobby-card { padding: 16px; border-radius: 14px; } .room-grid { grid-template-columns: 1fr; } }
