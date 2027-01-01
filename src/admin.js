@@ -73,6 +73,25 @@ const PARTS = {
   fakes: () => ({ fakes: [] }),
   words: () => ({ words: [] }),
   live: () => ({ live: [] }),
+  // طلبات التوثيق — الواجهة بتقرا fee/months/pending.length
+  verify: () => ({ pending: [], members: [], fee: 0, months: [] }),
+  fortban: () => ({ bans: [], links: [], attempts: [] }),
+  announcements: () => ({ items: [] }),
+  'auto-messages': () => ({ items: [], messages: [] }),
+  filters: () => ({ words: [], filters: [], items: [] }),
+  licence: () => ({ licence: null, items: [], logs: [] }),
+  pages: () => ({ pages: [], items: [] }),
+  radio: () => ({ stations: [], items: [] }),
+  stories: () => ({ stories: [], items: [] }),
+};
+
+// أي جزء لسه مش مبني بيرجّع شكل فاضي شامل بدل {} عشان مايوقّعش الصفحة البيضا
+const EMPTY_PART = {
+  items: [], list: [], rows: [], data: [], pending: [], members: [], users: [], logs: [],
+  rooms: [], banned: [], muted: [], ips: [], inbox: [], sales: [], gifts: [], categories: [],
+  store: [], tiers: [], staff: [], fakes: [], words: [], live: [], stories: [], pages: [],
+  stations: [], filters: [], messages: [], links: [], attempts: [], bans: [], months: [], looks: [], packs: [],
+  total: 0, fee: 0, count: 0,
 };
 
 async function handleAdmin(req, res, url, user, ctx) {
@@ -112,7 +131,7 @@ async function handleAdmin(req, res, url, user, ctx) {
     return send(res, 200, { ok: true, part, action: 'recorded' });
   }
   const fn = PARTS[part];
-  if (!fn) return send(res, 200, {});
+  if (!fn) return send(res, 200, { ...EMPTY_PART, part });
   return send(res, 200, fn(ctx));
 }
 
