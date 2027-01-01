@@ -152,6 +152,11 @@ function open(file) {
   }
   const mcols = new Set(db.prepare('PRAGMA table_info(messages)').all().map((c) => c.name));
   if (!mcols.has('kind')) db.exec("ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'user'");
+  // رد مرتبط برسالة: بنخزن صاحب الرسالة الأصلية ونصها وقت الرد، عشان الرد يفضل
+  // معروف حتى لو الأصل اتحذف بعدين.
+  if (!mcols.has('reply_to')) db.exec('ALTER TABLE messages ADD COLUMN reply_to INTEGER');
+  if (!mcols.has('reply_nick')) db.exec("ALTER TABLE messages ADD COLUMN reply_nick TEXT NOT NULL DEFAULT ''");
+  if (!mcols.has('reply_body')) db.exec("ALTER TABLE messages ADD COLUMN reply_body TEXT NOT NULL DEFAULT ''");
   const stmt = db.prepare('INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) stmt.run(k, v);
   return db;
@@ -331,11 +336,15 @@ class Store {
   }
 
   // ---- messages ----
-  addMessage({ room_id, identity_id, nickname, body, kind = 'user' }) {
+  addMessage({ room_id, identity_id, nickname, body, kind = 'user', reply_to = null, reply_nick = '', reply_body = '' }) {
     const ts = now();
-    const info = this.prep('INSERT INTO messages(room_id, identity_id, nickname, body, kind, created_at) VALUES(?,?,?,?,?,?)')
-      .run(room_id, identity_id, nickname, body, kind, ts);
-    return { id: Number(info.lastInsertRowid), room: room_id, uid: identity_id, nick: nickname, body, kind, ts };
+    const info = this.prep(`INSERT INTO messages(room_id, identity_id, nickname, body, kind, reply_to, reply_nick, reply_body, created_at)
+               VALUES(?,?,?,?,?,?,?,?,?)`)
+      .run(room_id, identity_id, nickname, body, kind, reply_to, reply_nick, reply_body, ts);
+    return {
+      id: Number(info.lastInsertRowid), room: room_id, uid: identity_id, nick: nickname, body, kind, ts,
+      reply: reply_to ? { id: reply_to, nick: reply_nick, body: reply_body } : null,
+    };
   }
   messagePage(roomId, before, limit = 40) {
     const rows = before
@@ -459,6 +468,7 @@ function rowToMsg(r) {
     ts: r.created_at,
     kind: r.kind || 'user',
     deleted: !!r.deleted_at,
+    reply: r.reply_to ? { id: r.reply_to, nick: r.reply_nick || '', body: r.reply_body || '' } : null,
   };
 }
 
