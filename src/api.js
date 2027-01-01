@@ -263,7 +263,7 @@ async function handleApi(req, res, url, ctx) {
     if (!u) return send(res, 401, { error: 'unauthorized' });
     return send(res, 200, { state: u.verified ? 'verified' : 'none' });
   }
-  if (p === '/api/shop' || p.startsWith('/api/shop/')) {
+  if (p === '/api/shop' || (p.startsWith('/api/shop/') && p !== '/api/shop/looks')) {
     const u = currentUser(req);
     if (method === 'POST') {
       if (!u) return send(res, 401, { error: 'unauthorized' });
