@@ -1,0 +1,41 @@
+const puppeteer=require('puppeteer-core');
+const B='https://sawalef-v2.onrender.com';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{
+ const br=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await br.newPage(); const errs=[];
+ p.on('pageerror',e=>errs.push(String(e.message).slice(0,100)));
+ await p.setViewport({width:1440,height:900});
+ await p.goto(B+'/',{waitUntil:'networkidle2',timeout:90000});
+ const nm='ايمو'+String(Date.now()%9999);
+ await p.evaluate(async(n)=>{localStorage.setItem('codely-ver','adv');
+   await fetch('/api/auth/guest',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:n,gender:1})});},nm);
+ await p.reload({waitUntil:'networkidle2',timeout:90000});
+ await sleep(3200);
+ await p.evaluate(()=>{const c=document.querySelector('.rcard');c&&c.click();});
+ await sleep(2600);
+ await p.evaluate(()=>{const s=[...document.querySelectorAll('.overlay')].filter(o=>o.offsetParent&&/تغيير الصورة/.test(o.textContent||''));
+   if(s.length){const b=[...s[s.length-1].querySelectorAll('button')].find(x=>(x.textContent||'').trim()==='إغلاق');b&&b.click();}});
+ await sleep(700);
+ await p.evaluate(()=>{const btn=[...document.querySelectorAll('button')].find(b=>/smiley|emoji/i.test(b.textContent||''));btn&&btn.click();});
+ await sleep(1200);
+ const clicked=await p.evaluate(()=>{
+   const img=[...document.querySelectorAll('img')].filter(i=>/media\/emoticon/.test(i.src)&&i.offsetParent)[0];
+   if(!img) return 'no img';
+   img.click(); return img.src.split('/').pop();
+ });
+ await sleep(800);
+ const inputVal=await p.evaluate(()=>{const t=document.querySelector('textarea,[contenteditable="true"]');return t?(t.value||t.innerText||'').slice(0,60):null;});
+ await p.evaluate(()=>{const t=document.querySelector('textarea,[contenteditable="true"]');if(t)t.focus();});
+ await p.keyboard.press('Enter');
+ const sent='enter';
+ await sleep(2500);
+ const shown=await p.evaluate((n)=>{
+   const rows=[...document.querySelectorAll('.mbody')].filter(r=>(r.textContent||'').includes(n));
+   const last=rows[rows.length-1];
+   return {count:rows.length,imgs:last?last.querySelectorAll('img[src*="/media/emoticon/"]').length:0,text:last?(last.innerText||'').replace(/\s+/g,' ').slice(0,60):null};
+ },nm);
+ console.log(JSON.stringify({clicked,inputVal,sent,shown,errs:errs.slice(0,2)}));
+ await p.screenshot({path:'/downloads/v2/EMOJI-SENT-1440.png'});
+ await br.close();
+})().catch(e=>{console.error('ERR',e.message);process.exit(1)});

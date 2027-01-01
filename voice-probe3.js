@@ -1,0 +1,30 @@
+const puppeteer=require('puppeteer-core');
+const B='https://sawalef-v2.onrender.com';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const args=['--no-sandbox','--disable-dev-shm-usage','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--autoplay-policy=no-user-gesture-required'];
+(async()=>{
+ const br=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args});
+ const p=await br.newPage(); await p.setViewport({width:1440,height:900});
+ const errs=[]; p.on('console',m=>{if(m.type()==='error')errs.push(m.text().slice(0,120))});
+ await p.goto(B+'/',{waitUntil:'networkidle2',timeout:90000});
+ await p.evaluate(async()=>{localStorage.setItem('codely-ver','adv');
+   await fetch('/api/auth/guest',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:'صوت'+String(Date.now()%9999),gender:1})});});
+ await p.reload({waitUntil:'networkidle2',timeout:90000});
+ await sleep(3000);
+ for(let k=0;k<4;k++){await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/^(إغلاق|متابعة)$/.test((x.textContent||'').trim()));b&&b.click();});await sleep(400);}
+ await p.evaluate(()=>{const c=document.querySelector('.rcard');c&&c.click();});
+ await sleep(3500);
+ const v=await p.evaluate(()=>{const t=document.querySelector('.rt-voice'); if(!t) return 'no-voice-btn'; t.click(); return 'clicked';});
+ console.log('voicebtn',v);
+ await sleep(2500);
+ const st=await p.evaluate(()=>({seats:[...document.querySelectorAll('.vb-seat')].map(s=>s.className+' | '+(s.textContent||'').trim().slice(0,16)), tiles:document.querySelectorAll('.vb-tile').length, dbg:(window.__rtcDebug||[]).slice(-6)}));
+ console.log(JSON.stringify(st).slice(0,700));
+ const cl=await p.evaluate(()=>{const b=document.querySelector('.vb-seat .vb-tile'); if(!b) return 'no-tile'; b.click(); return 'seat-clicked';});
+ console.log('seat',cl);
+ await sleep(4000);
+ const st2=await p.evaluate(()=>({seats:[...document.querySelectorAll('.vb-seat')].map(s=>s.className+' | '+(s.textContent||'').trim().slice(0,16)), audios:document.querySelectorAll('audio').length, dbg:(window.__rtcDebug||[]).slice(-8)}));
+ console.log(JSON.stringify(st2).slice(0,800));
+ console.log('errs',errs.slice(0,4));
+ await p.screenshot({path:'/downloads/v2/VOICE-probe.png'});
+ await br.close();
+})().catch(e=>{console.error('ERR',e.message);process.exit(1)});

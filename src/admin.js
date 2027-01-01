@@ -12,6 +12,41 @@ function readBody(req) {
   });
 }
 
+// كتالوج المتجر (نفس ملف الواجهة) — بتقراه صفحات اللوحة: العناصر/الإطلالات/الحزم/امتيازات العضويات
+function shopCatalog() {
+  try {
+    return JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'data', 'shop.json'), 'utf8'));
+  } catch { return { sections: [], items: [] }; }
+}
+
+// العضويات: نفس مفاتيح المرجع بالضبط (plus / premium / vip) — أي مفتاح ناقص بيوقّع الصفحة
+const TIER_KEYS = ['plus', 'premium', 'vip'];
+const TIER_BASE = {
+  plus: { name: 'Plus', order: 1, icon: 'nx_row_plus.svg', perks: [] },
+  premium: { name: 'Premium', order: 2, icon: 'nx_row_star.svg', perks: [] },
+  vip: { name: 'VIP', order: 3, icon: 'nx_row_purple.svg', perks: [] },
+};
+
+function tiersPayload() {
+  const db = store.raw();
+  let saved = {};
+  try { saved = JSON.parse(store.getSetting('tiers', '') || '{}'); } catch { saved = {}; }
+  const tiers = {};
+  const counts = {};
+  for (const key of TIER_KEYS) {
+    const s = saved && saved[key] && typeof saved[key] === 'object' ? saved[key] : {};
+    const row = { ...TIER_BASE[key], ...s };
+    row.perks = Array.isArray(row.perks) ? row.perks : [];
+    row.name = String(row.name || TIER_BASE[key].name).slice(0, 20);
+    row.order = Number(row.order || TIER_BASE[key].order);
+    row.icon = String(row.icon || TIER_BASE[key].icon);
+    tiers[key] = row;
+    counts[key] = db.prepare('SELECT COUNT(*) AS n FROM users WHERE tier = ?').get(key).n;
+  }
+  const items = (shopCatalog().items || []).map((i) => i.code).filter((c) => c && !String(c).startsWith('look_'));
+  return { tiers, counts, items, icons: ['nx_row_plus.svg', 'nx_row_star.svg', 'nx_row_purple.svg', 'crown_fill', 'star_fill'] };
+}
+
 function dashboard(ctx) {
   const counts = store.counts();
   const rooms = ctx.roomsWithOnline();
@@ -68,28 +103,26 @@ const PARTS = {
   ips: () => ({ ips: [] }),
   logs: () => ({ logs: [] }),
   inbox: () => ({ inbox: [] }),
-  sales: () => ({ sales: [] }),
-  gifts: () => ({ gifts: [], categories: [] }),
-  store: () => ({ items: [], looks: [], packs: [] }),
-  tiers: () => {
-    const db = store.raw();
-    const defs = [
-      { key: 'vip', name: 'VIP', order: 1, icon: 'crown_fill' },
-      { key: 'premium', name: 'مميزة', order: 2, icon: 'star_fill' },
-      { key: 'gold', name: 'ذهبية', order: 3, icon: 'star_fill' },
-      { key: 'silver', name: 'فضية', order: 4, icon: 'star_fill' },
-      { key: 'diamond', name: 'ألماس', order: 5, icon: 'star_fill' },
-      { key: 'platinum', name: 'بلاتينية', order: 6, icon: 'star_fill' },
-      { key: 'bronze', name: 'برونزية', order: 7, icon: 'star_fill' },
-      { key: 'basic', name: 'أساسية', order: 8, icon: 'star_fill' },
-    ];
-    const tiers = {};
-    const counts = {};
-    for (const d of defs) {
-      tiers[d.key] = { name: d.name, order: d.order, icon: d.icon };
-      counts[d.key] = db.prepare('SELECT COUNT(*) AS n FROM users WHERE tier = ?').get(d.key).n;
-    }
-    return { tiers, counts, icons: ['star_fill', 'crown_fill', 'checkmark_seal_fill', 'heart_fill', 'flame_fill'], items: [] };
+  store: () => {
+    const d = shopCatalog();
+    return {
+      items: d.items || [],
+      looks: (d.items || []).filter((x) => x.kind === 'frame'),
+      packs: (d.items || []).filter((x) => x.kind === 'pack'),
+      sections: d.sections || [],
+    };
+  },
+  tiers: () => tiersPayload(),
+  sales: () => ({
+    sales: store.raw().prepare('SELECT p.id, p.code, p.kind, p.name, p.price, p.ts, u.name AS userName, u.avatar AS userAvatar FROM purchases p LEFT JOIN users u ON u.id = p.user_id ORDER BY p.id DESC LIMIT 500')
+      .all()
+      .map((r) => ({ id: r.id, user: { name: r.userName || '—', avatar: r.userAvatar || '' }, name: r.name, code: r.code, kind: r.kind, price: r.price, date: r.ts })),
+  }),
+  gifts: () => {
+    let gifts = [];
+    try { gifts = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'data', 'gifts.json'), 'utf8')); } catch { gifts = []; }
+    const cats = [...new Set((gifts || []).map((g) => g.cat).filter(Boolean))];
+    return { gifts: gifts || [], categories: cats, items: gifts || [] };
   },
   staff: () => ({ staff: [] }),
   fakes: () => ({ fakes: [] }),
@@ -137,9 +170,9 @@ async function handleAdmin(req, res, url, user, ctx) {
         { rank: 100, key: 'owner', name: 'المالك' },
       ],
       perms: [],
-      tiers: [],
-      level: { level: 1, xp: 0 },
-      held: [],
+      tiers: TIER_KEYS.slice(),
+      level: { level: Number(row.level || 1), xp: Number(row.xp || 0) },
+      held: store.listPurchases(row.id).map((p) => p.code),
     });
   }
   if (req.method === 'GET' && mIp) {
@@ -164,6 +197,23 @@ async function handleAdmin(req, res, url, user, ctx) {
         }
         return done({ settings: store.settings() });
       }
+    }
+    // العضويات: حفظ إعداداتها (الاسم/الترتيب/الأيقونة/الامتيازات)
+    if (part === 'tiers') {
+      const incoming = body.tiers && typeof body.tiers === 'object' ? body.tiers : body;
+      const clean = {};
+      for (const key of TIER_KEYS) {
+        const s = incoming && incoming[key];
+        if (!s || typeof s !== 'object') continue;
+        clean[key] = {
+          name: String(s.name || TIER_BASE[key].name).slice(0, 20),
+          order: Number(s.order || TIER_BASE[key].order),
+          icon: String(s.icon || TIER_BASE[key].icon),
+          perks: Array.isArray(s.perks) ? s.perks.map(String).slice(0, 200) : [],
+        };
+      }
+      store.setSetting('tiers', JSON.stringify(clean));
+      return done(tiersPayload());
     }
     // الغرف: إضافة/تعديل/حذف/ترتيب
     if (part === 'rooms') {

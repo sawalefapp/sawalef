@@ -1,0 +1,27 @@
+const puppeteer=require('puppeteer-core');
+const B='https://sawalef-v2.onrender.com';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{
+ const br=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await br.newPage(); await p.setViewport({width:1440,height:900});
+ const net=[];
+ p.on('response',async r=>{const u=r.url(); if(u.includes('/api/')||u.includes('socket')) net.push({s:r.status(),u:u.replace(B,'')});});
+ p.on('requestfailed',r=>net.push({s:'FAIL',u:r.url().replace(B,'')}));
+ const errs=[]; p.on('pageerror',e=>errs.push(String(e.message).slice(0,120)));
+ await p.goto(B+'/',{waitUntil:'networkidle2',timeout:90000});
+ await p.evaluate(async()=>{localStorage.setItem('codely-ver','adv');
+   await fetch('/api/auth/guest',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:'بياض'+String(Date.now()%9999),gender:1})});});
+ await p.reload({waitUntil:'networkidle2',timeout:90000});
+ await sleep(3500);
+ await p.evaluate(()=>{const c=document.querySelector('.rcard');c&&c.click();});
+ await sleep(2000);
+ await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/gift/i.test(x.textContent||''));b&&b.click();});
+ await sleep(2000);
+ const before=net.length;
+ await p.evaluate(()=>{const all=[...document.querySelectorAll('*')].filter(e=>(e.textContent||'').trim()==='مشترياتي'); if(all.length) all[all.length-1].click();});
+ await sleep(2500);
+ console.log('net since open',JSON.stringify(net.slice(Math.max(0,before-4))));
+ console.log('api calls',JSON.stringify(net.filter(x=>x.u.startsWith('/api/')).slice(-8)));
+ console.log('errs',JSON.stringify(errs.slice(-3)));
+ await br.close();
+})().catch(e=>{console.error('ERR',e.message);process.exit(1)});

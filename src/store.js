@@ -199,6 +199,7 @@ function publicUser(row) {
     gold: row.gold,
     ruby: row.ruby,
     tier: row.tier || null,
+    tierUntil: Number(row.tier_until || 0),
     verified: !!row.verified,
     hidden: !!row.hidden,
     warnings: Number(row.warnings || 0),
