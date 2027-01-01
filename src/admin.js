@@ -71,7 +71,22 @@ const PARTS = {
   sales: () => ({ sales: [] }),
   gifts: () => ({ gifts: [], categories: [] }),
   store: () => ({ items: [], looks: [], packs: [] }),
-  tiers: () => ({ tiers: [] }),
+  tiers: () => {
+    const db = store.raw();
+    const defs = [
+      { key: 'silver', name: 'فضية', order: 1, icon: 'star_fill' },
+      { key: 'gold', name: 'ذهبية', order: 2, icon: 'star_fill' },
+      { key: 'premium', name: 'مميزة', order: 3, icon: 'crown_fill' },
+      { key: 'vip', name: 'VIP', order: 4, icon: 'crown_fill' },
+    ];
+    const tiers = {};
+    const counts = {};
+    for (const d of defs) {
+      tiers[d.key] = { name: d.name, order: d.order, icon: d.icon };
+      counts[d.key] = db.prepare('SELECT COUNT(*) AS n FROM users WHERE tier = ?').get(d.key).n;
+    }
+    return { tiers, counts, icons: ['star_fill', 'crown_fill', 'checkmark_seal_fill', 'heart_fill', 'flame_fill'], items: [] };
+  },
   staff: () => ({ staff: [] }),
   fakes: () => ({ fakes: [] }),
   words: () => ({ words: [] }),
@@ -182,7 +197,7 @@ async function handleAdmin(req, res, url, user, ctx) {
         return done({ user: publicUser(store.userById(id)) });
       }
       if (action === 'tier') {
-        store.setTier(id, body.tier);
+        store.setTier(id, body.tier, body.days);
         return done({ user: publicUser(store.userById(id)) });
       }
       if (action === 'verify') {

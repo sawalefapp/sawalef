@@ -142,6 +142,7 @@ for (const sql of [
   "ALTER TABLE users ADD COLUMN language TEXT NOT NULL DEFAULT 'ar'",
   "ALTER TABLE users ADD COLUMN relation TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE users ADD COLUMN cover TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE users ADD COLUMN tier_until INTEGER NOT NULL DEFAULT 0",
 ]) { try { db.exec(sql); } catch { /* العمود موجود */ } }
 
 // بذور الغرف مرة واحدة
@@ -497,10 +498,12 @@ const store = {
     db.prepare('UPDATE users SET verified = ? WHERE id = ?').run(on ? 1 : 0, userId);
     return !!on;
   },
-  setTier(userId, tier) {
+  setTier(userId, tier, days = 0) {
     touchDirty();
     const t = tier ? String(tier).slice(0, 30) : null;
-    db.prepare('UPDATE users SET tier = ? WHERE id = ?').run(t, userId);
+    const d = Math.max(0, Math.trunc(Number(days) || 0));
+    const until = t && d ? Date.now() + d * 86400000 : 0;
+    db.prepare('UPDATE users SET tier = ?, tier_until = ? WHERE id = ?').run(t, until, userId);
     return t;
   },
   setRank(userId, rank) {
