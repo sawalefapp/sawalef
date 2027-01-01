@@ -233,6 +233,7 @@ async function handleApi(req, res, url, ctx) {
       music: null,
       topup: store.getSetting('topup', ''),
       items: [],
+      purchases: [],
       looks: [],
       packs: [],
       gifts: [],
