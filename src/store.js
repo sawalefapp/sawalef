@@ -128,12 +128,15 @@ const now = () => Date.now();
 let _dirty = true;
 const touchDirty = () => { _dirty = true; };
 const db = new DatabaseSync(path.join(DATA_DIR, 'sawalef.db'));
-try { db.exec("ALTER TABLE users ADD COLUMN pm_mode TEXT NOT NULL DEFAULT 'all'"); } catch { /* العمود موجود */ }
-try { db.exec("ALTER TABLE users ADD COLUMN banned_until INTEGER NOT NULL DEFAULT 0"); } catch { /* موجود */ }
-try { db.exec("ALTER TABLE users ADD COLUMN ban_reason TEXT NOT NULL DEFAULT ''"); } catch { /* موجود */ }
-try { db.exec("ALTER TABLE users ADD COLUMN warnings INTEGER NOT NULL DEFAULT 0"); } catch { /* موجود */ }
-try { db.exec("ALTER TABLE rooms ADD COLUMN sort INTEGER NOT NULL DEFAULT 0"); } catch { /* موجود */ }
 db.exec(SCHEMA);
+// ترحيلات بعد إنشاء الجداول (عشان تشتغل على قاعدة جديدة كمان)
+for (const sql of [
+  "ALTER TABLE users ADD COLUMN pm_mode TEXT NOT NULL DEFAULT 'all'",
+  "ALTER TABLE users ADD COLUMN banned_until INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE users ADD COLUMN ban_reason TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE users ADD COLUMN warnings INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE rooms ADD COLUMN sort INTEGER NOT NULL DEFAULT 0",
+]) { try { db.exec(sql); } catch { /* العمود موجود */ } }
 
 // بذور الغرف مرة واحدة
 const roomCount = db.prepare('SELECT COUNT(*) AS n FROM rooms').get().n;
