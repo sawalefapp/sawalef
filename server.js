@@ -109,6 +109,15 @@ const SECURITY_HEADERS = {
     "script-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
 };
 
+// بصمة الملفات: بتتغيّر مع كل نشر فالمتصفح ميقدرش يخدم نسخة قديمة من app.js/الستايل
+const BUILD_ID = (() => {
+  const files = ['app.js', 'suwalif.css', 'their-main.css', 'their-header.css', 'admin.js']
+    .map((f) => path.join(PUBLIC_DIR, f));
+  let t = 0;
+  for (const f of files) { try { t = Math.max(t, fs.statSync(f).mtimeMs); } catch { /* ignore */ } }
+  return Math.floor(t).toString(36) || '1';
+})();
+
 function serveStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
   if (rel === '/' || rel === '') rel = '/index.html';
@@ -119,6 +128,23 @@ function serveStatic(req, res, url) {
     res.end('forbidden');
     return;
   }
+  // صفحات HTML: بنحقن بصمة الملفات في مكان __V__
+  if (rel === '/index.html' || rel === '/admin.html') {
+    fs.readFile(filePath, 'utf8', (err, html) => {
+      if (err) { res.writeHead(404, SECURITY_HEADERS); res.end('مش موجود'); return; }
+      const buf = Buffer.from(html.replace(/__V__/g, BUILD_ID));
+      res.writeHead(200, {
+        ...SECURITY_HEADERS,
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'no-cache',
+        'content-length': buf.length,
+      });
+      if (req.method === 'HEAD') return res.end();
+      res.end(buf);
+    });
+    return;
+  }
+
   fs.stat(filePath, (err, stat) => {
     if (err || !stat.isFile()) {
       res.writeHead(404, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8' });
