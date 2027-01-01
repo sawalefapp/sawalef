@@ -19,6 +19,7 @@ function attach(io, ctx) {
     io.emit('counts', ctx.countsFor());
   }
   ctx.presence = { roomUsers, broadcastRoomUsers };
+  ctx.socketsFor = (uid) => [...(byUser.get(uid) || [])];
 
   io.on('connection', (socket) => {
     const auth = socket.handshake.auth || {};
@@ -115,15 +116,17 @@ function attach(io, ctx) {
     socket.on('wall:list', empty({ posts: [] }));
     socket.on('wall:comments', empty([]));
     socket.on('status:list', empty([]));
+    const GIFTS = [
+      { id: 1, title: 'قلب', image: '/media/emoticon/animated/chat12-beating-heart.gif', cost: 10, secs: 3, motion: 'float' },
+      { id: 2, title: 'نجمة', image: '/media/emoticon/animated/chat12-angel.gif', cost: 25, secs: 3, motion: 'float' },
+      { id: 3, title: 'وردة', image: '/media/emoticon/animated/chat12-all-good.gif', cost: 50, secs: 4, motion: 'burst' },
+      { id: 4, title: 'تاج', image: '/media/emoticon/animated/chat12-big-grin.gif', cost: 100, secs: 5, motion: 'burst' },
+    ].map((g) => ({ ...g, cat: 'all' }));
+
     socket.on('gift:list', empty({
       enabled: true,
-      gifts: [
-        { id: 1, title: 'قلب', image: '/media/emoticon/animated/chat12-beating-heart.gif', cost: 10, secs: 3, motion: 'float' },
-        { id: 2, title: 'نجمة', image: '/media/emoticon/animated/chat12-angel.gif', cost: 25, secs: 3, motion: 'float' },
-        { id: 3, title: 'وردة', image: '/media/emoticon/animated/chat12-all-good.gif', cost: 50, secs: 4, motion: 'burst' },
-        { id: 4, title: 'تاج', image: '/media/emoticon/animated/chat12-big-grin.gif', cost: 100, secs: 5, motion: 'burst' },
-      ],
-      categories: [],
+      gifts: GIFTS,
+      categories: [{ id: 'all', title: 'الكل' }],
     }));
     socket.on('rank:sheet', empty({ ranks: [], tiers: [] }));
     socket.on('style:get', empty({}));
@@ -143,7 +146,31 @@ function attach(io, ctx) {
     socket.on('cast:watch', off('cast_unavailable'));
     socket.on('wall:post', off('no_permission'));
     socket.on('status:add', off('stories_off'));
-    socket.on('gift:send', off('gift_off'));
+    socket.on('gift:send', ({ targetId, giftId, qty } = {}, cb) => {
+      const sender = store.userById(socket.data.userId);
+      if (!sender) return fail(cb, 'unauthorized');
+      if (sender.is_guest) return fail(cb, 'upgrade_guest');
+      const gift = GIFTS.find((g) => g.id === Number(giftId));
+      if (!gift) return fail(cb, 'gift_not_found');
+      const target = store.userById(Number(targetId));
+      if (!target) return fail(cb, 'user_not_found');
+      if (target.id === sender.id) return fail(cb, 'gift_self');
+      const n = Math.max(1, Math.min(99, Number(qty) || 1));
+      const total = gift.cost * n;
+      if (sender.gold < total) return fail(cb, 'no_gold');
+      store.raw().prepare('UPDATE users SET gold = gold - ? WHERE id = ?').run(total, sender.id);
+      const from = publicUser(store.userById(sender.id));
+      const to = publicUser(target);
+      const payload = { giftId: gift.id, title: gift.title, image: gift.image, qty: n, cost: gift.cost, secs: gift.secs, motion: gift.motion, from, to };
+      socket.emit('wallet', { gold: from.gold, ruby: from.ruby });
+      const targetSockets = ctx.socketsFor ? ctx.socketsFor(target.id) : [];
+      for (const sk of targetSockets) sk.emit('gift:received', payload);
+      const roomId = Number(socket.data.active) || 1;
+      const msg = store.addMessage({ roomId, userId: sender.id, kind: 'gift', text: `${gift.title} ×${n}` });
+      const withGift = { ...msg, gift: { giftId: gift.id, title: gift.title, image: gift.image, qty: n, from: { id: sender.id, name: sender.name }, to: { id: target.id, name: target.name } } };
+      io.to('room:' + roomId).emit('msg:new', withGift);
+      reply(cb, { ok: true, gold: from.gold });
+    });
 
     socket.on('disconnect', () => {
       for (const id of socket.data.rooms) {

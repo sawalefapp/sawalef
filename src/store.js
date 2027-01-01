@@ -162,13 +162,14 @@ const store = {
   now,
 
   createUser({ name, password, gender = 1, isGuest = true, rank }) {
+    const startGold = isGuest ? 0 : Number(process.env.START_GOLD || 500);
     touchDirty();
     const ts = now();
     const r = rank === undefined ? (isGuest ? 0 : 1) : rank;
-    const info = db.prepare(`INSERT INTO users (name,name_lower,password_hash,gender,rank,rank_key,is_guest,avatar,created_at,last_seen)
-      VALUES (?,?,?,?,?,?,?,?,?,?)`)
+    const info = db.prepare(`INSERT INTO users (name,name_lower,password_hash,gender,rank,rank_key,is_guest,avatar,gold,created_at,last_seen)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
       .run(name, name.toLowerCase(), password ? hash(password) : null, gender, r,
-        rankKeyFor(r, isGuest), isGuest ? 1 : 0, '/codely-avatar.svg', ts, ts);
+        rankKeyFor(r, isGuest), isGuest ? 1 : 0, '/codely-avatar.svg', startGold, ts, ts);
     return db.prepare('SELECT * FROM users WHERE id = ?').get(Number(info.lastInsertRowid));
   },
 

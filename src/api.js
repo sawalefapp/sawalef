@@ -171,7 +171,18 @@ async function handleApi(req, res, url, ctx) {
       return send(res, 200, { ok: true });
     }
     const gold = u ? u.gold : 0;
-    return send(res, 200, { gold, items: [], looks: [], packs: [], gifts: [] });
+    return send(res, 200, {
+      gold,
+      wears: {},
+      level: 0,
+      frame: null,
+      bg: null,
+      music: null,
+      items: [],
+      looks: [],
+      packs: [],
+      gifts: [],
+    });
   }
   if (p === '/api/wallet/send' || p === '/api/membership/upgrade' || p === '/api/contact') {
     return send(res, 200, { ok: true });
