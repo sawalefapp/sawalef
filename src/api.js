@@ -85,8 +85,11 @@ async function handleApi(req, res, url, ctx) {
     if (!NAME_RE.test(name)) return send(res, 400, { error: 'invalid_name' });
     const existing = store.userByName(name);
     if (existing && !existing.is_guest) return send(res, 409, { error: 'name_taken' });
-    const live = ctx.isNameOnline(name);
-    if (live) return send(res, 409, { error: 'name_taken_guest' });
+    // الاسم مش بيتكرر: ممنوع لو فيه حد متصل بنفس الاسم، أو زائر بنفس الاسم دخل في آخر ١٢ ساعة
+    if (ctx.isNameOnline(name)) return send(res, 409, { error: 'name_taken_guest' });
+    if (existing && existing.is_guest && Date.now() - existing.last_seen < 12 * 3600 * 1000 && existing.id !== store.sessionUser(parseCookies(req).nx_sid)?.id) {
+      return send(res, 409, { error: 'name_taken_guest' });
+    }
     const u = existing || store.createUser({ name, gender: Number(body.gender) === 2 ? 2 : 1, isGuest: true });
     const t = store.createSession(u.id, req.headers['x-nx-dt']);
     return send(res, 200, { user: publicUser(u) }, setCookie(t));
