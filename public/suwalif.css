@@ -155,3 +155,8 @@
 /* أيقونة الرتبة بعد الاسم في صف الرسالة */
 .mline1 .sw-rank { display: inline-flex; align-items: center; margin: 0 4px; vertical-align: middle; }
 .mline1 .sw-rank img { width: 14px; height: 14px; }
+
+/* أيقونة الرتبة لازم تبقى ملزوقة في الاسم، مش في نص السطر.
+   .mline1 في الأصل flex + space-between، فالطفل التالت (mright) بيبعد الرتبة عن الاسم. */
+.mline1:has(> .sw-rank) { justify-content: flex-start !important; }
+.mline1:has(> .sw-rank) > .mright { margin-inline-start: auto !important; margin-left: auto !important; }
