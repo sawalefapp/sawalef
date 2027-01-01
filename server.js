@@ -249,6 +249,7 @@ const ticker = setInterval(() => {
     durability = await store.init();
   } catch (err) {
     log('journal_boot_failed', { err: String(err).slice(0, 300) });
+    process.stderr.write('journal_boot_failed: ' + String(err).slice(0, 400) + '\n');
     process.stderr.write('قاعدة البيانات البعيدة مش متاحة — السيرفر مش هيبدأ.\n');
     process.exit(1);
   }
