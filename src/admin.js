@@ -84,10 +84,27 @@ function dashboard(ctx) {
   };
 }
 
-function members() {
+function members(ctx) {
   const db = store.raw();
-  const rows = db.prepare('SELECT * FROM users ORDER BY id DESC LIMIT 200').all();
-  return { members: rows.map(publicUser), users: rows.map(publicUser), total: rows.length };
+  const sp = (ctx && ctx.search) || new URLSearchParams();
+  const q = String(sp.get('q') || '').trim().slice(0, 40);
+  const filter = String(sp.get('filter') || 'all');
+  const page = Math.max(0, Math.trunc(Number(sp.get('page') || 0)) || 0);
+  const size = 25;
+  const where = [];
+  const args = [];
+  if (q) { where.push('(name LIKE ? OR name_lower LIKE ?)'); args.push('%' + q + '%', '%' + q.toLowerCase() + '%'); }
+  if (filter === 'members') where.push('is_guest = 0');
+  else if (filter === 'guests') where.push('is_guest = 1');
+  else if (filter === 'speakers') where.push('rank >= 50');
+  else if (filter === 'tiers') where.push("tier IS NOT NULL AND tier <> ''");
+  else if (filter === 'staff') where.push('rank >= 70');
+  else if (filter === 'banned') { where.push('banned_until > ?'); args.push(Date.now()); }
+  const clause = where.length ? ' WHERE ' + where.join(' AND ') : '';
+  const total = db.prepare('SELECT COUNT(*) AS n FROM users' + clause).get(...args).n;
+  const rows = db.prepare('SELECT * FROM users' + clause + ' ORDER BY id DESC LIMIT ? OFFSET ?').all(...args, size, page * size);
+  const list = rows.map(publicUser);
+  return { members: list, users: list, total, page, more: (page + 1) * size < total };
 }
 
 const PARTS = {
@@ -160,6 +177,7 @@ async function handleAdmin(req, res, url, user, ctx) {
     if (!row) return send(res, 404, { error: 'user_not_found' });
     return send(res, 200, {
       member: { ...publicUser(row), until: row.banned_until, reason: row.ban_reason },
+      canDelete: row.id !== 1 && Number(row.rank) < 100 && (!user || row.id !== user.id),
       manage: true,
       ranks: [
         { rank: 0, key: 'guest', name: 'زائر' },
@@ -285,7 +303,7 @@ async function handleAdmin(req, res, url, user, ctx) {
   }
   const fn = PARTS[part];
   if (!fn) return send(res, 200, { ...EMPTY_PART, part });
-  return send(res, 200, fn(ctx));
+  return send(res, 200, fn({ ...ctx, search: url.searchParams }));
 }
 
 module.exports = { handleAdmin };
