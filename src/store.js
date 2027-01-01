@@ -100,6 +100,21 @@ CREATE TABLE IF NOT EXISTS pm_messages (
   del_from INTEGER NOT NULL DEFAULT 0,
   del_to   INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS friends (
+  user_id INTEGER NOT NULL,
+  peer_id INTEGER NOT NULL,
+  state   TEXT NOT NULL DEFAULT 'pending',
+  by_id   INTEGER NOT NULL,
+  ts      INTEGER NOT NULL,
+  PRIMARY KEY (user_id, peer_id)
+);
+CREATE TABLE IF NOT EXISTS ignores (
+  user_id INTEGER NOT NULL,
+  peer_id INTEGER NOT NULL,
+  ts      INTEGER NOT NULL,
+  PRIMARY KEY (user_id, peer_id)
+);
+
 CREATE TABLE IF NOT EXISTS settings (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL DEFAULT ''
@@ -368,6 +383,46 @@ const store = {
     db.prepare('UPDATE pm_messages SET del_to = 1 WHERE to_id = ?').run(userId);
     return { ok: true };
   },
+  // ---------- الأصدقاء والتجاهل ----------
+  friendState(a, b) {
+    const r = db.prepare('SELECT * FROM friends WHERE user_id = ? AND peer_id = ?').get(a, b);
+    if (!r) return 'none';
+    return r.state;
+  },
+  friendRequest(fromId, toId) {
+    touchDirty();
+    const ts = now();
+    db.prepare('INSERT INTO friends (user_id,peer_id,state,by_id,ts) VALUES (?,?,?,?,?) ON CONFLICT(user_id,peer_id) DO UPDATE SET state = excluded.state, ts = excluded.ts')
+      .run(fromId, toId, 'pending', fromId, ts);
+    db.prepare('INSERT INTO friends (user_id,peer_id,state,by_id,ts) VALUES (?,?,?,?,?) ON CONFLICT(user_id,peer_id) DO UPDATE SET state = excluded.state, ts = excluded.ts')
+      .run(toId, fromId, 'incoming', fromId, ts);
+    return 'pending';
+  },
+  friendAccept(meId, peerId) {
+    touchDirty();
+    db.prepare("UPDATE friends SET state='accepted' WHERE (user_id=? AND peer_id=?) OR (user_id=? AND peer_id=?)").run(meId, peerId, peerId, meId);
+    return 'accepted';
+  },
+  friendRemove(meId, peerId) {
+    touchDirty();
+    db.prepare('DELETE FROM friends WHERE (user_id=? AND peer_id=?) OR (user_id=? AND peer_id=?)').run(meId, peerId, peerId, meId);
+    return 'none';
+  },
+  friendsOf(userId, state = 'accepted') {
+    const rows = db.prepare('SELECT peer_id FROM friends WHERE user_id = ? AND state = ?').all(userId, state);
+    return rows.map((r) => publicUser(this.userById(r.peer_id))).filter(Boolean);
+  },
+  ignoreList(userId) {
+    return db.prepare('SELECT peer_id FROM ignores WHERE user_id = ? ORDER BY ts DESC').all(userId).map((r) => r.peer_id);
+  },
+  ignoreToggle(userId, peerId) {
+    touchDirty();
+    const has = db.prepare('SELECT 1 AS x FROM ignores WHERE user_id = ? AND peer_id = ?').get(userId, peerId);
+    if (has) db.prepare('DELETE FROM ignores WHERE user_id = ? AND peer_id = ?').run(userId, peerId);
+    else db.prepare('INSERT INTO ignores (user_id,peer_id,ts) VALUES (?,?,?)').run(userId, peerId, now());
+    return this.ignoreList(userId);
+  },
+
   getSetting(key, fallback = '') {
     const r = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
     return r ? r.value : fallback;
@@ -435,7 +490,9 @@ function snapshot() {
   const pm = db.prepare('SELECT * FROM pm_messages ORDER BY id DESC LIMIT ?').all(SNAP_MSG_LIMIT).reverse();
   const sessions = db.prepare('SELECT * FROM sessions WHERE expires_at > ?').all(Date.now());
   const settings = db.prepare('SELECT key,value FROM settings').all();
-  return { v: 1, at: Date.now(), users, rooms, messages, notifications, pm, sessions, settings };
+  const friends = db.prepare('SELECT * FROM friends').all();
+  const ignores = db.prepare('SELECT * FROM ignores').all();
+  return { v: 1, at: Date.now(), users, rooms, messages, notifications, pm, sessions, settings, friends, ignores };
 }
 
 function isEmpty() {
@@ -450,6 +507,8 @@ function restore(snap) {
   const insRoom = db.prepare(`INSERT OR REPLACE INTO rooms (id,name,description,topic,icon,kind,mics,mic_on,mic_seats,mic_rank,mic_style,songs,cast,cast_start,cast_watch,max_users,pinned,access,locked)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   const insMsg = db.prepare(`INSERT OR REPLACE INTO messages (id,room_id,user_id,kind,text,media,reply_id,ts,deleted) VALUES (?,?,?,?,?,?,?,?,?)`);
+  const insFriend = db.prepare('INSERT OR REPLACE INTO friends (user_id,peer_id,state,by_id,ts) VALUES (?,?,?,?,?)');
+  const insIgnore = db.prepare('INSERT OR REPLACE INTO ignores (user_id,peer_id,ts) VALUES (?,?,?)');
   const insSetting = db.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)');
   const insPm = db.prepare(`INSERT OR REPLACE INTO pm_messages (id,from_id,to_id,text,media,ts,read_at,del_from,del_to) VALUES (?,?,?,?,?,?,?,?,?)`);
   const insNotif = db.prepare(`INSERT OR REPLACE INTO notifications (id,user_id,kind,text,ts,seen) VALUES (?,?,?,?,?,?)`);
@@ -459,6 +518,8 @@ function restore(snap) {
     for (const u of snap.users || []) insUser.run(u.id, u.name, u.name_lower, u.password_hash, u.gender, u.rank, u.rank_key, u.avatar, u.is_guest, u.gold, u.ruby, u.tier, u.verified, u.hidden, u.title, u.title_color, u.pm_mode || 'all', u.created_at, u.last_seen);
     for (const r of snap.rooms || []) insRoom.run(r.id, r.name, r.description, r.topic, r.icon, r.kind, r.mics, r.mic_on, r.mic_seats, r.mic_rank, r.mic_style, r.songs, r.cast, r.cast_start, r.cast_watch, r.max_users, r.pinned, r.access, r.locked);
     for (const m of snap.messages || []) insMsg.run(m.id, m.room_id, m.user_id, m.kind, m.text, m.media, m.reply_id, m.ts, m.deleted);
+    for (const f of snap.friends || []) insFriend.run(f.user_id, f.peer_id, f.state, f.by_id, f.ts);
+    for (const g of snap.ignores || []) insIgnore.run(g.user_id, g.peer_id, g.ts);
     for (const t of snap.settings || []) insSetting.run(t.key, t.value);
     for (const m of snap.pm || []) insPm.run(m.id, m.from_id, m.to_id, m.text, m.media, m.ts, m.read_at, m.del_from, m.del_to);
     for (const n of snap.notifications || []) insNotif.run(n.id, n.user_id, n.kind, n.text, n.ts, n.seen);

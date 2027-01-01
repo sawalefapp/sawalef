@@ -154,14 +154,56 @@ async function handleApi(req, res, url, ctx) {
   if (p === '/api/friends') {
     const u = currentUser(req);
     if (!u) return send(res, 401, { error: 'unauthorized' });
-    if (method === 'POST') return send(res, 200, { ok: true });
-    return send(res, 200, { friends: [] });
+    if (method === 'POST') {
+      const body = await readJson(req);
+      const action = String(body.action || 'add');
+      const peerId = Number(body.userId || body.id || 0);
+      const peer = store.userById(peerId);
+      if (!peer) return send(res, 404, { error: 'user_not_found' });
+      if (peer.id === u.id) return send(res, 400, { error: 'friend_self' });
+      const emit = (uid, ev, payload) => { for (const sk of (ctx.socketsFor ? ctx.socketsFor(uid) : [])) sk.emit(ev, payload); };
+      if (action === 'add' || action === 'request') {
+        store.friendRequest(u.id, peer.id);
+        emit(peer.id, 'friends:note', { kind: 'request', from: publicUser(u) });
+        emit(peer.id, 'friends:changed', {});
+        emit(u.id, 'friends:changed', {});
+        return send(res, 200, { ok: true, state: 'pending' });
+      }
+      if (action === 'accept') {
+        store.friendAccept(u.id, peer.id);
+        emit(peer.id, 'friends:note', { kind: 'accept', from: publicUser(u) });
+        emit(peer.id, 'friends:changed', {});
+        emit(u.id, 'friends:changed', {});
+        return send(res, 200, { ok: true, state: 'accepted' });
+      }
+      if (action === 'remove' || action === 'reject' || action === 'cancel') {
+        store.friendRemove(u.id, peer.id);
+        emit(peer.id, 'friends:changed', {});
+        emit(u.id, 'friends:changed', {});
+        return send(res, 200, { ok: true, state: 'none' });
+      }
+      return send(res, 400, { error: 'bad_action' });
+    }
+    return send(res, 200, { friends: store.friendsOf(u.id, 'accepted'), requests: store.friendsOf(u.id, 'incoming') });
   }
-  if (p.startsWith('/api/friends/')) return send(res, 200, { friends: [], state: 'none' });
+  if (p.startsWith('/api/friends/')) {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    const id = Number(p.split('/').pop());
+    return send(res, 200, { friends: store.friendsOf(u.id, 'accepted'), state: store.friendState(u.id, id) });
+  }
   if (p === '/api/ignore') {
     const u = currentUser(req);
     if (!u) return send(res, 401, { error: 'unauthorized' });
-    return send(res, 200, method === 'POST' ? { ok: true } : { list: [] });
+    if (method === 'POST') {
+      const body = await readJson(req);
+      const peer = store.userById(Number(body.userId || body.id || 0));
+      if (!peer) return send(res, 404, { error: 'user_not_found' });
+      const list = store.ignoreToggle(u.id, peer.id);
+      for (const sk of (ctx.socketsFor ? ctx.socketsFor(u.id) : [])) sk.emit('ignore:list', list);
+      return send(res, 200, { ok: true, list, ignored: list.includes(peer.id) });
+    }
+    return send(res, 200, { list: store.ignoreList(u.id) });
   }
   if (p === '/api/verify') {
     const u = currentUser(req);

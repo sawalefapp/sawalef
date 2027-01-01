@@ -41,6 +41,9 @@ function attach(io, ctx) {
     const fail = (cb, error) => (typeof cb === 'function' ? cb({ ok: false, error }) : undefined);
     const me = () => store.userById(socket.data.userId);
 
+    // قائمة التجاهل بتتبعت مع الاتصال عشان الواجهة تعرف تتجاهل رسايلهم
+    socket.emit('ignore:list', store.ignoreList(user.id));
+
     // ---------- الغرف ----------
     socket.on('room:join', ({ roomId, resume } = {}, cb) => {
       const room = store.roomById(Number(roomId));
