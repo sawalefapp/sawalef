@@ -248,7 +248,7 @@ async function handleApi(req, res, url, ctx) {
     const u = currentUser(req);
     if (!u) return send(res, 401, { error: 'unauthorized' });
     const body = await readJson(req);
-    const toId = Number(body.toId || body.userId || body.targetId || body.id || 0);
+    const toId = Number(body.toId || body.to || body.userId || body.targetId || body.id || 0);
     const amount = Math.trunc(Number(body.amount || body.gold || body.value || 0));
     if (!toId || amount <= 0) return send(res, 400, { error: 'bad_request' });
     const target = store.userById(toId);
