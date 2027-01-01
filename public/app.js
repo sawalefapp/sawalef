@@ -25,6 +25,7 @@
 
   const S = {
     reply: null,
+    notifUnread: 0,
     ws: null,
     ready: false,
     me: null,
@@ -294,6 +295,7 @@
 
     welcome(msg) {
       S.ready = true;
+      if (msg.me && msg.me.uid) send({ type: 'notifs' });
       S.me = msg.me;
       S.account = !!msg.account;
       if (!S.account && msg.me && msg.me.token) localStorage.setItem('sawalef_guest', msg.me.token);
@@ -387,6 +389,23 @@
       if (m) m.deleted = true;
       const node = $(`.msg-row[data-id="${msg.id}"]`, $('#messages'));
       if (node && m) node.replaceWith(messageRow({ ...m, deleted: true }));
+    },
+
+    notif(msg) {
+      S.notifs.unshift({ id: msg.id, icon: msg.kind === 'pm' ? 'chat' : 'info', text: msg.text, ts: msg.ts, read: false });
+      if (S.notifs.length > 60) S.notifs.pop();
+      S.notifUnread = Number(msg.unread || 0) || (S.notifUnread + 1);
+      renderBellBadge();
+      if (msg.kind === 'pm') toast(msg.text);
+    },
+
+    notifs(msg) {
+      S.notifs = (msg.items || []).map((n) => ({
+        id: n.id, icon: n.kind === 'pm' ? 'chat' : (n.kind === 'reply' || n.kind === 'mention' ? 'info' : 'info'),
+        text: n.text, ts: n.ts, read: !!n.read,
+      }));
+      S.notifUnread = Number(msg.unread || 0) || 0;
+      renderBellBadge();
     },
 
     pm(msg) {
@@ -1465,19 +1484,31 @@
   }
 
   // ---------- التنبيهات والحائط والمتجر ----------
+  function bellButton() {
+    return document.querySelector('[aria-label="الإشعارات"]') || $('#tbBell');
+  }
+
+  function renderBellBadge() {
+    const bell = bellButton();
+    if (!bell) return;
+    let badge = bell.querySelector('.notif-badge');
+    if (!S.notifUnread) { if (badge) badge.remove(); return; }
+    if (!badge) {
+      badge = el('span', { class: 'notif-badge' });
+      bell.appendChild(badge);
+    }
+    badge.textContent = S.notifUnread > 99 ? '99+' : String(S.notifUnread);
+  }
+
+  // التنبيهات بقت دائمة على السيرفر، فالدالة دي للتوست بس.
   function pushNotif(icon, text) {
-    S.notifs.unshift({ icon, text, ts: Date.now() });
-    if (S.notifs.length > 60) S.notifs.pop();
-    // the reference badges only real notices, not every join line
-    if (icon !== 'shield') return;
-    const dot = $('#tbBell .dot');
-    if (dot) dot.classList.remove('hidden');
+    void icon; void text;
   }
 
   function openNotifications() {
     const list = el('div', { style: 'max-height:52dvh;overflow:auto' });
     if (!S.notifs.length) {
-      list.append(el('div', { class: 'empty-panel', html: '<svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg><div>مفيش تنبيهات لسه.<br>أي دخول أو رسالة خاصة أو إجراء إشراف هيظهر هنا.</div>' }));
+      list.append(el('div', { class: 'empty-panel', html: '<svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg><div>مفيش تنبيهات لسه.<br>الردود والمنشن والرسايل الخاصة هتظهر هنا وتفضل محفوظة.</div>' }));
     } else {
       S.notifs.forEach((n) => {
         list.append(el('div', { class: 'notif-row' },
@@ -1486,6 +1517,7 @@
           el('time', { text: fmtTime(n.ts) })));
       });
     }
+    if (S.account) send({ type: 'notifs_read' });
     const card = el('div', { class: 'modal-card' },
       el('h2', { text: 'التنبيهات' }),
       el('p', { class: 'sub', text: 'أحدث ما حصل في الغرفة على جهازك' }),
