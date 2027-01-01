@@ -238,15 +238,31 @@ function attach(io, ctx) {
     socket.on('voice:token', ({ roomId } = {}, cb) => reply(cb, { url: 'native:voice', token: String(roomId || 0), ice: rtcIceServers() }));
     // ---------- المايك/المقاعد (الصوت نفسه على محرك WebRTC بتاعنا) ----------
     const seatsByRoom = ctx.voiceSeats || (ctx.voiceSeats = new Map()); // roomId -> Map(seat -> {id, muted})
+    const closedByRoom = ctx.voiceClosed || (ctx.voiceClosed = new Map()); // roomId -> Set(seat)
     const speakersPayload = (roomId) => {
+      const room = store.roomById(roomId) || {};
       const m = seatsByRoom.get(roomId) || new Map();
-      const seats = {};
+      const at = {}; const users = []; const muted = [];
       for (const [seat, rec] of m) {
         const u = store.userById(rec.id);
-        if (u) seats[seat] = { ...publicUser(u), muted: !!rec.muted };
+        if (!u) continue;
+        at[u.id] = Number(seat);
+        users.push(publicUser(u));
+        if (rec.muted) muted.push(u.id);
       }
-      seats.song = null;
-      return { roomId, seats };
+      const closed = [...(closedByRoom.get(roomId) || new Set())];
+      return {
+        roomId,
+        users,
+        seats: {
+          at,
+          muted,
+          n: Number(room.micSeats || room.mics || 4),
+          closed,
+          rank: Number(room.micRank || 0),
+          song: null,
+        },
+      };
     };
     const broadcastSpeakers = (roomId) => io.to('room:' + roomId).emit('voice:speakers', speakersPayload(roomId));
     const seatOf = (roomId, userId) => {
@@ -286,12 +302,22 @@ function attach(io, ctx) {
     });
     socket.on('voice:seat', ({ roomId, seat, userId, closed } = {}, cb) => {
       const id = Number(roomId) || 0;
+      const u = me();
       if (!seatsByRoom.has(id)) seatsByRoom.set(id, new Map());
       const m = seatsByRoom.get(id);
-      if (closed) m.delete(Number(seat));
-      else if (userId) m.set(Number(seat), { id: Number(userId), muted: false });
+      const s = Number(seat);
+      if (closed) {
+        m.delete(s);
+        if (!closedByRoom.has(id)) closedByRoom.set(id, new Set());
+        closedByRoom.get(id).add(s);
+      } else {
+        const target = Number(userId) || u.id;
+        for (const [k, rec] of m) if (rec.id === target) m.delete(k);
+        if (closedByRoom.has(id)) closedByRoom.get(id).delete(s);
+        m.set(s, { id: target, muted: false });
+      }
       broadcastSpeakers(id);
-      reply(cb, { ok: true, speakers: speakersPayload(id) });
+      reply(cb, { ok: true, seat: seatOf(id, u.id), speakers: speakersPayload(id) });
     });
     socket.on('call:token', ({ peerId } = {}, cb) => reply(cb, { url: 'native:call', token: String(peerId || 0), ice: rtcIceServers() }));
     socket.on('call:start', off('call_offline'));
