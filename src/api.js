@@ -244,7 +244,24 @@ async function handleApi(req, res, url, ctx) {
       gifts: [],
     });
   }
-  if (p === '/api/wallet/send' || p === '/api/membership/upgrade' || p === '/api/contact') {
+  if (p === '/api/wallet/send' && method === 'POST') {
+    const u = currentUser(req);
+    if (!u) return send(res, 401, { error: 'unauthorized' });
+    const body = await readJson(req);
+    const toId = Number(body.toId || body.userId || body.targetId || body.id || 0);
+    const amount = Math.trunc(Number(body.amount || body.gold || body.value || 0));
+    if (!toId || amount <= 0) return send(res, 400, { error: 'bad_request' });
+    const target = store.userById(toId);
+    if (!target) return send(res, 404, { error: 'user_not_found' });
+    if (target.id === u.id) return send(res, 400, { error: 'self' });
+    const from = store.userById(u.id);
+    if (Number(from.gold || 0) < amount) return send(res, 400, { error: 'no_gold' });
+    store.addGold(u.id, -amount);
+    store.addGold(toId, amount);
+    store.notify(toId, 'wallet', `وصلك ${amount} رصيد من ${from.name}`);
+    return send(res, 200, { ok: true, gold: store.userById(u.id).gold, to: publicUser(store.userById(toId)) });
+  }
+  if (p === '/api/membership/upgrade' || p === '/api/contact') {
     return send(res, 200, { ok: true });
   }
   // ---------- إشارة WebRTC (محركنا بدل LiveKit): طابور + polling ----------
