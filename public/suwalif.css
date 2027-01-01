@@ -164,3 +164,4 @@
 .zinq > .utip, .uitem > .utip { order: 0 !important; margin: 0 3px !important; }
 .zinq > .uava, .uitem > .uava { order: -1 !important; }
 .zinq > .utext, .uitem > .utext { order: 1 !important; }
+.zinq > .ugender, .uitem > .ugender { order: 2 !important; }
