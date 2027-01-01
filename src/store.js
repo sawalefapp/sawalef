@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS users (
   hidden        INTEGER NOT NULL DEFAULT 0,
   title         TEXT NOT NULL DEFAULT '',
   title_color   TEXT NOT NULL DEFAULT '',
+  pm_mode       TEXT NOT NULL DEFAULT 'all',
   created_at    INTEGER NOT NULL,
   last_seen     INTEGER NOT NULL
 );
@@ -87,12 +88,27 @@ CREATE TABLE IF NOT EXISTS notifications (
   seen    INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_notifs_user ON notifications (user_id, id);
+
+CREATE TABLE IF NOT EXISTS pm_messages (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  from_id  INTEGER NOT NULL,
+  to_id    INTEGER NOT NULL,
+  text     TEXT NOT NULL DEFAULT '',
+  media    TEXT NOT NULL DEFAULT '',
+  ts       INTEGER NOT NULL,
+  read_at  INTEGER NOT NULL DEFAULT 0,
+  del_from INTEGER NOT NULL DEFAULT 0,
+  del_to   INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_pm_pair ON pm_messages (from_id, to_id, id);
+CREATE INDEX IF NOT EXISTS idx_pm_to ON pm_messages (to_id, id);
 `;
 
 const now = () => Date.now();
 let _dirty = true;
 const touchDirty = () => { _dirty = true; };
 const db = new DatabaseSync(path.join(DATA_DIR, 'sawalef.db'));
+try { db.exec("ALTER TABLE users ADD COLUMN pm_mode TEXT NOT NULL DEFAULT 'all'"); } catch { /* العمود موجود */ }
 db.exec(SCHEMA);
 
 // بذور الغرف مرة واحدة
@@ -138,6 +154,7 @@ function publicUser(row) {
     hidden: !!row.hidden,
     title: row.title || '',
     titleColor: row.title_color || '',
+    pmMode: row.pm_mode || 'all',
     joinedAt: row.created_at,
     frame: null,
     bg: null,
@@ -268,6 +285,91 @@ const store = {
     return { ok: true, message: m };
   },
 
+  // ---------- الرسائل الخاصة ----------
+  pmMessage(id) {
+    const m = db.prepare('SELECT * FROM pm_messages WHERE id = ?').get(id);
+    if (!m) return null;
+    const from = this.userById(m.from_id);
+    const to = this.userById(m.to_id);
+    return {
+      id: m.id,
+      from: m.from_id,
+      to: m.to_id,
+      text: m.text,
+      media: m.media || '',
+      ts: m.ts,
+      date: Math.floor(m.ts / 1000),
+      read: !!m.read_at,
+      user: publicUser(from),
+      peer: publicUser(to),
+    };
+  },
+  pmAdd({ fromId, toId, text = '', media = '' }) {
+    touchDirty();
+    const ts = now();
+    const info = db.prepare('INSERT INTO pm_messages (from_id,to_id,text,media,ts) VALUES (?,?,?,?,?)')
+      .run(fromId, toId, text, media, ts);
+    return this.pmMessage(Number(info.lastInsertRowid));
+  },
+  pmThread(userId, peerId, before = 0, limit = 60) {
+    const rows = before
+      ? db.prepare(`SELECT id FROM pm_messages WHERE ((from_id=? AND to_id=?) OR (from_id=? AND to_id=?))
+          AND id < ? AND ((from_id=? AND del_from=0) OR (to_id=? AND del_to=0)) ORDER BY id DESC LIMIT ?`)
+          .all(userId, peerId, peerId, userId, before, userId, userId, limit)
+      : db.prepare(`SELECT id FROM pm_messages WHERE ((from_id=? AND to_id=?) OR (from_id=? AND to_id=?))
+          AND ((from_id=? AND del_from=0) OR (to_id=? AND del_to=0)) ORDER BY id DESC LIMIT ?`)
+          .all(userId, peerId, peerId, userId, userId, userId, limit);
+    return rows.reverse().map((r) => this.pmMessage(r.id)).filter(Boolean);
+  },
+  pmConvs(userId) {
+    const rows = db.prepare(`SELECT * FROM pm_messages WHERE (from_id=? AND del_from=0) OR (to_id=? AND del_to=0) ORDER BY id DESC`).all(userId, userId);
+    const seen = new Map();
+    for (const m of rows) {
+      const other = m.from_id === userId ? m.to_id : m.from_id;
+      if (!seen.has(other)) seen.set(other, { lastId: m.id });
+      const rec = seen.get(other);
+      if (m.to_id === userId && !m.read_at) rec.unread = (rec.unread || 0) + 1;
+    }
+    const out = [];
+    for (const [other, rec] of seen) {
+      const peer = this.userById(other);
+      if (!peer) continue;
+      out.push({ peer: publicUser(peer), last: this.pmMessage(rec.lastId), unread: rec.unread || 0 });
+    }
+    return out;
+  },
+  pmUnread(userId) {
+    return db.prepare('SELECT COUNT(*) AS n FROM pm_messages WHERE to_id = ? AND read_at = 0 AND del_to = 0').get(userId).n;
+  },
+  pmMarkRead(userId, peerId) {
+    touchDirty();
+    db.prepare('UPDATE pm_messages SET read_at = ? WHERE to_id = ? AND from_id = ? AND read_at = 0').run(now(), userId, peerId);
+    return { ok: true };
+  },
+  pmMarkAllRead(userId) {
+    touchDirty();
+    db.prepare('UPDATE pm_messages SET read_at = ? WHERE to_id = ? AND read_at = 0').run(now(), userId);
+    return { ok: true };
+  },
+  pmClear(userId, peerId) {
+    touchDirty();
+    db.prepare('UPDATE pm_messages SET del_from = 1 WHERE from_id = ? AND to_id = ?').run(userId, peerId);
+    db.prepare('UPDATE pm_messages SET del_to = 1 WHERE to_id = ? AND from_id = ?').run(userId, peerId);
+    return { ok: true };
+  },
+  pmClearAll(userId) {
+    touchDirty();
+    db.prepare('UPDATE pm_messages SET del_from = 1 WHERE from_id = ?').run(userId);
+    db.prepare('UPDATE pm_messages SET del_to = 1 WHERE to_id = ?').run(userId);
+    return { ok: true };
+  },
+  setPmMode(userId, mode) {
+    touchDirty();
+    const ok = ['all', 'friends', 'nobody'].includes(mode) ? mode : 'all';
+    db.prepare('UPDATE users SET pm_mode = ? WHERE id = ?').run(ok, userId);
+    return ok;
+  },
+
   notify(userId, kind, text) {
     touchDirty();
     const info = db.prepare('INSERT INTO notifications (user_id,kind,text,ts) VALUES (?,?,?,?)')
@@ -299,8 +401,9 @@ function snapshot() {
   const rooms = db.prepare('SELECT * FROM rooms ORDER BY id').all();
   const messages = db.prepare('SELECT * FROM messages ORDER BY id DESC LIMIT ?').all(SNAP_MSG_LIMIT).reverse();
   const notifications = db.prepare('SELECT * FROM notifications ORDER BY id DESC LIMIT 2000').all().reverse();
+  const pm = db.prepare('SELECT * FROM pm_messages ORDER BY id DESC LIMIT ?').all(SNAP_MSG_LIMIT).reverse();
   const sessions = db.prepare('SELECT * FROM sessions WHERE expires_at > ?').all(Date.now());
-  return { v: 1, at: Date.now(), users, rooms, messages, notifications, sessions };
+  return { v: 1, at: Date.now(), users, rooms, messages, notifications, pm, sessions };
 }
 
 function isEmpty() {
@@ -310,18 +413,20 @@ function isEmpty() {
 
 function restore(snap) {
   if (!snap || !Array.isArray(snap.users)) return false;
-  const insUser = db.prepare(`INSERT OR REPLACE INTO users (id,name,name_lower,password_hash,gender,rank,rank_key,avatar,is_guest,gold,ruby,tier,verified,hidden,title,title_color,created_at,last_seen)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  const insUser = db.prepare(`INSERT OR REPLACE INTO users (id,name,name_lower,password_hash,gender,rank,rank_key,avatar,is_guest,gold,ruby,tier,verified,hidden,title,title_color,pm_mode,created_at,last_seen)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   const insRoom = db.prepare(`INSERT OR REPLACE INTO rooms (id,name,description,topic,icon,kind,mics,mic_on,mic_seats,mic_rank,mic_style,songs,cast,cast_start,cast_watch,max_users,pinned,access,locked)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   const insMsg = db.prepare(`INSERT OR REPLACE INTO messages (id,room_id,user_id,kind,text,media,reply_id,ts,deleted) VALUES (?,?,?,?,?,?,?,?,?)`);
+  const insPm = db.prepare(`INSERT OR REPLACE INTO pm_messages (id,from_id,to_id,text,media,ts,read_at,del_from,del_to) VALUES (?,?,?,?,?,?,?,?,?)`);
   const insNotif = db.prepare(`INSERT OR REPLACE INTO notifications (id,user_id,kind,text,ts,seen) VALUES (?,?,?,?,?,?)`);
   const insSess = db.prepare(`INSERT OR REPLACE INTO sessions (token,user_id,device,created_at,expires_at) VALUES (?,?,?,?,?)`);
   db.exec('BEGIN');
   try {
-    for (const u of snap.users || []) insUser.run(u.id, u.name, u.name_lower, u.password_hash, u.gender, u.rank, u.rank_key, u.avatar, u.is_guest, u.gold, u.ruby, u.tier, u.verified, u.hidden, u.title, u.title_color, u.created_at, u.last_seen);
+    for (const u of snap.users || []) insUser.run(u.id, u.name, u.name_lower, u.password_hash, u.gender, u.rank, u.rank_key, u.avatar, u.is_guest, u.gold, u.ruby, u.tier, u.verified, u.hidden, u.title, u.title_color, u.pm_mode || 'all', u.created_at, u.last_seen);
     for (const r of snap.rooms || []) insRoom.run(r.id, r.name, r.description, r.topic, r.icon, r.kind, r.mics, r.mic_on, r.mic_seats, r.mic_rank, r.mic_style, r.songs, r.cast, r.cast_start, r.cast_watch, r.max_users, r.pinned, r.access, r.locked);
     for (const m of snap.messages || []) insMsg.run(m.id, m.room_id, m.user_id, m.kind, m.text, m.media, m.reply_id, m.ts, m.deleted);
+    for (const m of snap.pm || []) insPm.run(m.id, m.from_id, m.to_id, m.text, m.media, m.ts, m.read_at, m.del_from, m.del_to);
     for (const n of snap.notifications || []) insNotif.run(n.id, n.user_id, n.kind, n.text, n.ts, n.seen);
     for (const t of snap.sessions || []) insSess.run(t.token, t.user_id, t.device, t.created_at, t.expires_at);
     db.exec('COMMIT');

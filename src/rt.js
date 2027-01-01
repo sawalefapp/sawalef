@@ -111,8 +111,54 @@ function attach(io, ctx) {
 
     // ---------- أسطح لسه — بترجّع فراغ بشكل صحيح بدل ما الصفحة تتكسر ----------
     const empty = (data) => (_p, cb) => reply(cb, data);
-    socket.on('pm:list', empty([]));
-    socket.on('pm:open', empty({ messages: [], peer: null, min: 0 }));
+    // ---------- الرسائل الخاصة ----------
+    const emitToUser = (uid, ev, payload) => {
+      for (const sk of byUser.get(uid) || []) sk.emit(ev, payload);
+    };
+    const pmCanSend = (from, to) => {
+      if (!to || to.id === from.id) return 'pm_self';
+      if (to.pm_mode === 'nobody') return 'pm_off';
+      if (to.pm_mode === 'friends') return 'pm_friends_only';
+      return null;
+    };
+    socket.on('pm:list', (_p, cb) => reply(cb, store.pmConvs(me().id)));
+    socket.on('pm:open', ({ peerId, before } = {}, cb) => {
+      const u = me();
+      const peer = store.userById(Number(peerId));
+      if (!peer) return fail(cb, 'user_not_found');
+      const messages = store.pmThread(u.id, peer.id, Number(before) || 0, 60);
+      reply(cb, { peer: publicUser(peer), messages, canSend: !pmCanSend(u, peer), min: 0 });
+    });
+    socket.on('pm:send', ({ peerId, text, upload } = {}, cb) => {
+      const u = me();
+      const peer = store.userById(Number(peerId));
+      if (!peer) return fail(cb, 'user_not_found');
+      const blocked = pmCanSend(u, peer);
+      if (blocked) return fail(cb, blocked);
+      const body = String(text || '').slice(0, SITE.messageMax);
+      if (!body && !upload) return fail(cb, 'empty');
+      const msg = store.pmAdd({ fromId: u.id, toId: peer.id, text: body, media: String(upload || '') });
+      emitToUser(peer.id, 'pm:new', { message: msg, peer: publicUser(u) });
+      for (const sk of byUser.get(u.id) || []) sk.emit('pm:new', { message: msg, peer: publicUser(peer) });
+      const notif = store.notify(peer.id, 'pm', `${u.name}: ${body.slice(0, 60)}`);
+      emitToUser(peer.id, 'notif:new', { ...notif, user: publicUser(u) });
+      reply(cb, msg);
+    });
+    socket.on('pm:read', ({ peerId } = {}, cb) => {
+      const u = me();
+      const peer = store.userById(Number(peerId));
+      if (!peer) return fail(cb, 'user_not_found');
+      store.pmMarkRead(u.id, peer.id);
+      emitToUser(peer.id, 'pm:read', { peerId: u.id });
+      reply(cb, { ok: true });
+    });
+    socket.on('pm:readall', (_p, cb) => { store.pmMarkAllRead(me().id); reply(cb, { ok: true }); });
+    socket.on('pm:clearall', (_p, cb) => { store.pmClearAll(me().id); reply(cb, store.pmConvs(me().id)); });
+    socket.on('pm:typing', ({ peerId } = {}) => {
+      const u = me();
+      const peer = store.userById(Number(peerId));
+      if (peer) emitToUser(peer.id, 'pm:typing', { peerId: u.id });
+    });
     socket.on('wall:list', empty({ posts: [] }));
     socket.on('wall:comments', empty([]));
     socket.on('status:list', empty([]));

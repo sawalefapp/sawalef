@@ -24,7 +24,7 @@ const emit=(s,ev,p)=>new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Erro
  await emit(s,'room:join',{roomId}).catch(()=>{});
  const ack=await emit(s,'gift:send',{targetId:G.json.user.id,giftId:1,qty:1}).catch(e=>e.message);
  await sleep(900);
- await p.screenshot({path:'/downloads/v2/LIVE-gift-toast.png'});
+ await p.screenshot({path:'/downloads/v2/LIVE-gift-toast2.png'});
  console.log('ACK',JSON.stringify(ack));
  s.close(); await br.close();
 })().catch(e=>{console.error('ERR',e.message);process.exit(1);});

@@ -144,8 +144,12 @@ async function handleApi(req, res, url, ctx) {
   if (p === '/api/pm-mode') {
     const u = currentUser(req);
     if (!u) return send(res, 401, { error: 'unauthorized' });
-    if (method === 'POST') return send(res, 200, { ok: true });
-    return send(res, 200, { mode: 'all' });
+    if (method === 'POST') {
+      const body = await readJson(req);
+      const mode = store.setPmMode(u.id, String(body.mode || body.value || 'all'));
+      return send(res, 200, { ok: true, mode });
+    }
+    return send(res, 200, { mode: store.userById(u.id).pm_mode || 'all' });
   }
   if (p === '/api/friends') {
     const u = currentUser(req);
