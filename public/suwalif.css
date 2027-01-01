@@ -143,3 +143,11 @@
   text-overflow: ellipsis !important;
   max-width: 100%;
 }
+
+/* ترتيب صف العضو: الأفاتار الأول، وبعده أيقونة الرتبة، وبعدها الاسم.
+   (المرجع بيحط أيقونة الرتبة قبل الأفاتار.) */
+.z1wq { display: flex; align-items: center; }
+.z1wq .z1sq { order: 1; }
+.z1wq .z1uq { order: 2; }
+.z1wq .z1oq { order: 3; }
+.z1wq .z1xq { order: 4; }
