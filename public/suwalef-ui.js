@@ -197,6 +197,15 @@
         holder.classList.add(code);
         holder.style.borderRadius = '8px';
         holder.style.padding = '6px 8px';
+        // انسخ اللون/التدرّج نفسه من الكلاس (قواعد CSS بتاعتهم مش دايمًا بتتطبق جوه الشيت)
+        const probe = document.createElement('span');
+        probe.className = code;
+        probe.style.cssText = 'position:absolute;visibility:hidden;width:1px;height:1px';
+        document.body.appendChild(probe);
+        const cs = getComputedStyle(probe);
+        if (cs.backgroundImage && cs.backgroundImage !== 'none') holder.style.backgroundImage = cs.backgroundImage;
+        else if (cs.backgroundColor) holder.style.background = cs.backgroundColor;
+        probe.remove();
         card.dataset.swBg = '1';
         return;
       }
