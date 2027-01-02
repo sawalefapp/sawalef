@@ -12,7 +12,11 @@
     'settings/words': 'words/word', 'settings/filters': 'words/word',
     'settings/seo': 'seo', 'settings/texts': 'texts', 'settings/entry': 'entry',
     'settings/maint': 'maint', 'settings/ads': 'ads', 'settings/inbox': 'inbox',
-    'settings/fortban': 'fortset'
+    'settings/fortban': 'fortset',
+    roomOptions: 'rooms/options', speaker: 'perms/speaker', hidden: 'perms/hidden',
+    email: 'words/email', fortset: 'ban/fortset', giftOptions: 'gifts',
+    'settings/roomOptions': 'rooms/options', 'settings/speaker': 'perms/speaker',
+    'settings/hidden': 'perms/hidden', 'settings/email': 'words/email', 'settings/fortset': 'ban/fortset'
   };
   function fix() {
     var h = (location.hash || '').slice(1);
