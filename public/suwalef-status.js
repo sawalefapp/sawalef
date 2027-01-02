@@ -19,7 +19,7 @@
       .catch(function () { if (tries++ < 100) setTimeout(boot, 3000); });
   }
   function init() {
-    try { sock = window.io({ withCredentials: true }); } catch (e) { return; }
+    try { sock = window.io({ withCredentials: true }); window.__nxStatusInit = true; } catch (e) { window.__nxStatusErr = String(e && e.message); return; }
     sock.on('connect', refresh);
     sock.on('status:new', refresh);
     sock.on('status:removed', refresh);
@@ -29,11 +29,12 @@
   function refresh() {
     if (!sock || !sock.connected) return;
     sock.emit('status:list', {}, function (res) {
-      if (res && res.others) { groups = res.others; paint(); }
+      if (res && res.others) { groups = res.others; window.__nxGroups = groups.length; paint(); }
     });
   }
   function paint() {
     var ov = document.querySelector('.zcgq.zheq');
+    window.__nxPaintCall = (window.__nxPaintCall || 0) + 1;
     if (!ov) return;
     var rows = ov.querySelectorAll('button.zhjq');
     for (var i = 1; i < rows.length; i++) {
@@ -52,6 +53,7 @@
       btn.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); panel(this._g); });
       btn._g = g;
       row.appendChild(btn);
+      window.__nxMods = (window.__nxMods || 0) + 1;
     }
   }
   function panel(g) {
