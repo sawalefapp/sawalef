@@ -191,9 +191,145 @@ function attach(io, ctx) {
       const peer = store.userById(Number(peerId));
       if (peer) emitToUser(peer.id, 'pm:typing', { peerId: u.id });
     });
-    socket.on('wall:list', empty({ posts: [] }));
-    socket.on('wall:comments', empty([]));
-    socket.on('status:list', empty({ others: [], mine: [], seen: 0 }));
+    // ---------- الحائط ----------
+    // الواجهة بتقرا {enabled, canPost, posts[]} وكل بوست فيه user/comments/likes
+    const WALL = ctx.wall || (ctx.wall = { posts: [] });
+    const wallPost = (p, u) => ({
+      id: p.id,
+      text: p.text,
+      date: p.date,
+      user: publicUser(store.userById(p.userId)) || p.user,
+      comments: p.comments || [],
+      likes: (p.likes || []).length,
+      liked: u ? (p.likes || []).includes(u.id) : false,
+    });
+    socket.on('wall:list', ({ source, friends, before } = {}, cb) => {
+      const u = me();
+      let posts = WALL.posts.slice();
+      if (source === 'news') posts = posts.filter((p) => Number(store.userById(p.userId)?.rank || 0) >= 70);
+      if (friends) {
+        const fids = new Set(store.friendsOf(u.id, 'accepted').map((x) => x.id));
+        posts = posts.filter((p) => fids.has(p.userId) || p.userId === u.id);
+      }
+      if (before) posts = posts.filter((p) => p.id < Number(before));
+      return reply(cb, { enabled: true, canPost: true, posts: posts.slice(0, 30).map((p) => wallPost(p, u)) });
+    });
+    socket.on('wall:post', ({ text, source } = {}, cb) => {
+      const u = me();
+      const t = String(text || '').trim().slice(0, 2000);
+      if (!t) return fail(cb, 'empty');
+      const item = { id: Date.now(), userId: u.id, text: t, date: Math.floor(Date.now() / 1000), comments: [], likes: [], source: source || 'post' };
+      WALL.posts.unshift(item);
+      if (WALL.posts.length > 200) WALL.posts.length = 200;
+      io.emit('wall:new', wallPost(item, u));
+      return reply(cb, wallPost(item, u));
+    });
+    socket.on('wall:delete', ({ id } = {}, cb) => {
+      const u = me();
+      const at = WALL.posts.findIndex((p) => p.id === Number(id));
+      if (at < 0) return fail(cb, 'not_found');
+      if (WALL.posts[at].userId !== u.id && !(u.rank >= 70)) return fail(cb, 'no_permission');
+      WALL.posts.splice(at, 1);
+      io.emit('wall:removed', { id: Number(id) });
+      return reply(cb, { ok: true });
+    });
+    socket.on('wall:comment', ({ id, text } = {}, cb) => {
+      const u = me();
+      const p = WALL.posts.find((x) => x.id === Number(id));
+      if (!p) return fail(cb, 'not_found');
+      const t = String(text || '').trim().slice(0, 500);
+      if (!t) return fail(cb, 'empty');
+      const c = { id: Date.now(), userId: u.id, user: publicUser(u), text: t, date: Math.floor(Date.now() / 1000) };
+      p.comments.push(c);
+      io.emit('wall:commented', { id: p.id, comment: c });
+      return reply(cb, c);
+    });
+    socket.on('wall:uncomment', ({ id, commentId } = {}, cb) => {
+      const u = me();
+      const p = WALL.posts.find((x) => x.id === Number(id));
+      if (!p) return fail(cb, 'not_found');
+      const at = p.comments.findIndex((c) => c.id === Number(commentId));
+      if (at < 0) return fail(cb, 'not_found');
+      if (p.comments[at].userId !== u.id && !(u.rank >= 70)) return fail(cb, 'no_permission');
+      p.comments.splice(at, 1);
+      io.emit('wall:uncommented', { id: p.id, commentId: Number(commentId) });
+      return reply(cb, { ok: true });
+    });
+    socket.on('wall:react', ({ id, on } = {}, cb) => {
+      const u = me();
+      const p = WALL.posts.find((x) => x.id === Number(id));
+      if (!p) return fail(cb, 'not_found');
+      const has = p.likes.includes(u.id);
+      const like = on === undefined ? !has : !!on;
+      if (like && !has) p.likes.push(u.id);
+      if (!like && has) p.likes = p.likes.filter((x) => x !== u.id);
+      io.emit('wall:reacted', { id: p.id, userId: u.id, on: like, likes: p.likes.length });
+      return reply(cb, { id: p.id, on: like, likes: p.likes.length });
+    });
+    socket.on('wall:comments', ({ id } = {}, cb) => {
+      const p = WALL.posts.find((x) => x.id === Number(id));
+      return reply(cb, p ? p.comments : []);
+    });
+
+    // ---------- الحالات ----------
+    const STATUSES = ctx.statuses || (ctx.statuses = { items: [] });
+    const statusView = (s, u) => ({
+      id: s.id,
+      user: publicUser(store.userById(s.userId)) || s.user,
+      text: s.text,
+      image: s.image || '',
+      color: s.color || '',
+      date: s.date,
+      viewers: (s.viewers || []).length,
+      allSeen: u ? (s.viewers || []).includes(u.id) : false,
+    });
+    socket.on('status:list', (_p, cb) => {
+      const u = me();
+      const all = STATUSES.items.filter((s) => Date.now() / 1000 - s.date < 24 * 3600);
+      const mine = all.filter((s) => s.userId === u.id).map((s) => statusView(s, u));
+      const others = all.filter((s) => s.userId !== u.id).map((s) => statusView(s, u));
+      const unseen = others.filter((s) => !(s.viewers || []).includes(u.id)).length;
+      return reply(cb, { others, mine, seen: unseen });
+    });
+    socket.on('status:new', ({ text, image, color } = {}, cb) => {
+      const u = me();
+      const t = String(text || '').trim().slice(0, 300);
+      if (!t && !image) return fail(cb, 'empty');
+      const s = { id: Date.now(), userId: u.id, text: t, image: String(image || ''), color: String(color || ''), date: Math.floor(Date.now() / 1000), viewers: [] };
+      STATUSES.items.unshift(s);
+      if (STATUSES.items.length > 300) STATUSES.items.length = 300;
+      io.emit('status:new', statusView(s, u));
+      return reply(cb, statusView(s, u));
+    });
+    socket.on('status:delete', ({ id } = {}, cb) => {
+      const u = me();
+      const at = STATUSES.items.findIndex((s) => s.id === Number(id));
+      if (at < 0) return fail(cb, 'not_found');
+      if (STATUSES.items[at].userId !== u.id && !(u.rank >= 70)) return fail(cb, 'no_permission');
+      STATUSES.items.splice(at, 1);
+      io.emit('status:removed', { id: Number(id) });
+      return reply(cb, { ok: true });
+    });
+    socket.on('status:view', ({ id } = {}, cb) => {
+      const u = me();
+      const s = STATUSES.items.find((x) => x.id === Number(id));
+      if (!s) return fail(cb, 'not_found');
+      if (s.userId !== u.id && !s.viewers.includes(u.id)) s.viewers.push(u.id);
+      return reply(cb, statusView(s, u));
+    });
+    socket.on('status:viewers', ({ id } = {}, cb) => {
+      const u = me();
+      const s = STATUSES.items.find((x) => x.id === Number(id));
+      if (!s) return fail(cb, 'not_found');
+      if (s.userId !== u.id && !(u.rank >= 70)) return fail(cb, 'no_permission');
+      return reply(cb, (s.viewers || []).map((id2) => publicUser(store.userById(id2))).filter(Boolean));
+    });
+
+    // ---------- الرصيد ----------
+    socket.on('wallet:balance', (_p, cb) => {
+      const u = me();
+      return reply(cb, { gold: Number(u.gold || 0), ruby: Number(u.ruby || 0) });
+    });
     // كتالوج الهدايا من أصول المرجع (data/gifts.json): 33 هدية في 3 تصنيفات
     let GIFT_DATA = { categories: [], gifts: [] };
     try {
