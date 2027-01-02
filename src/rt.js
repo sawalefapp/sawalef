@@ -288,6 +288,7 @@ function attach(io, ctx) {
         color: s.color || '',
         type: s.image ? 'image' : 'text',
         date: Math.floor(s.ts / 1000),
+        views: (s.viewers || []).length,
         viewers: (s.viewers || []).length,
         seen,
         allSeen: seen,
@@ -333,15 +334,23 @@ function attach(io, ctx) {
       const u = me();
       const s = store.statusGet(id);
       if (!s) return fail(cb, 'not_found');
+      const before = (s.viewers || []).length;
       if (s.user_id !== u.id) store.statusSeen(s.id, u.id);
-      return reply(cb, statusOut(store.statusGet(id), u));
+      const after = store.statusGet(id);
+      // إشارة تحديث: الواجهة بتعيد جلب قائمة الحالات على حدث status:new فتتحدث أعداد المشاهدات فوراً
+      if ((after.viewers || []).length !== before) io.emit('status:new');
+      return reply(cb, statusOut(after, u));
     });
     socket.on('status:viewers', ({ id } = {}, cb) => {
       const u = me();
       const s = store.statusGet(id);
       if (!s) return fail(cb, 'not_found');
       if (s.user_id !== u.id && !(u.rank >= 70)) return fail(cb, 'no_permission');
-      return reply(cb, (s.viewers || []).map((id2) => publicUser(store.userById(id2))).filter(Boolean));
+      const when = Math.floor(s.ts / 1000);
+      return reply(cb, (s.viewers || []).map((id2) => {
+        const u2 = publicUser(store.userById(id2));
+        return u2 ? { user: u2, date: when } : null;
+      }).filter(Boolean));
     });
 
     // ---------- الرصيد ----------
