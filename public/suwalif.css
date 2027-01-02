@@ -181,3 +181,8 @@
 
 /* الإطار المربع مايلفش الصندوق نفسه (كان بيبان معيّن)، الألوان هي اللي بتلف جواه. */
 .sw-fr[class*="look_"]::after { animation-name: fr-spin !important; }
+
+/* كل حلقات الإطارات في الموقع مربعة — كانت بتاخد استدارة الصورة فتطلع دايرة/بيضاوية */
+[class*="look_"]::after, [class*="frame_"]::after,
+[class*="look_"] > .sw-fr, .sw-fr[class*="look_"],
+.fr[class*="look_"], .fr[class*="frame_"] { border-radius: 2px !important; }

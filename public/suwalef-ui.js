@@ -105,10 +105,12 @@
   function squareFrame(img, code) {
     if (!img || !code) return;
     const cs = getComputedStyle(img);
-    const radius = cs.borderRadius && cs.borderRadius !== '0px' ? cs.borderRadius : '3px';
     const rect = img.getBoundingClientRect();
     const w = Math.round(rect.width) || 20;
     const h = Math.round(rect.height) || w;
+    // الإطار دايمًا مربع: لو الصورة مدوّرة (نسبة %) أو استدارتها كبيرة، الحلقة تبقى مربعة ٢px
+    let radius = cs.borderRadius && cs.borderRadius !== '0px' ? cs.borderRadius : '3px';
+    if (String(radius).indexOf('%') >= 0 || parseFloat(radius) > Math.min(w, h) * 0.3) radius = '2px';
     let wrap = img.parentElement;
     if (!wrap) return;
     const mine = wrap.classList.contains('sw-fr');
@@ -173,6 +175,15 @@
       const code = frameOf(name);
       const ava = row.querySelector('.uava');
       if (code && ava) setFrame(ava, code);
+    });
+    // مسح شامل: أي إطار في أي مكان في الموقع (الكارت فوق القائمة، الكومبوزر، الهيدر، المودالات، البروفايل…)
+    document.querySelectorAll('[class*="look_"], [class*="frame_"]').forEach((el) => {
+      const cls = String(el.className || '');
+      const m = /(?:^|\s)((?:look|frame)_[a-z0-9_]+)/i.exec(cls);
+      if (!m) return;
+      const img = el.tagName === 'IMG' ? el : el.querySelector('img');
+      if (!img || el.classList.contains('sw-fr')) return;
+      squareFrame(img, m[1]);
     });
     if (myFrame) {
       // مربع الكتابة (صورتي) — الإطار على الغلاف الداخلي بس عشان مايبقاش حلقتين
