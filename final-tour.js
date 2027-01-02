@@ -27,7 +27,8 @@ const call=(sk,ev,p)=>new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Err
   await p.evaluate(()=>{const c=document.querySelector('.rcard');c&&c.click();}); await sleep(2400);
   for(let k=0;k<3;k++){const cl=await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/^(متابعة|إغلاق|إلغاء|تخطي)$/.test((x.textContent||'').trim())&&x.offsetParent);if(b){b.click();return true;}return false;});if(!cl)break;await sleep(700);}
   const shot=async(name)=>{
-    await sleep(1500);
+    await sleep(1200);
+    for(let k=0;k<2;k++){const d=await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/^(لاحقاً|لاحقا|ليس الآن)$/.test((x.textContent||'').trim())&&x.offsetParent);if(b){b.click();return true;}return false;});if(!d)break;await sleep(600);}
     const st=await p.evaluate(()=>({spin:document.querySelectorAll('[class*=spin],[class*=load]').length,
       ovf:document.documentElement.scrollWidth>window.innerWidth+2,
       txt:(document.body.innerText||'').replace(/\s+/g,' ').slice(0,140)}));
@@ -37,15 +38,13 @@ const call=(sk,ev,p)=>new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Err
   };
   await shot('room');
   const navClick=async(title)=>{const ok=await p.evaluate(t=>{const e=[...document.querySelectorAll('header button,header a')].find(x=>(x.getAttribute('title')||'')===t);if(e){e.click();return true;}return false;},title);await sleep(1700);return ok;};
-  const esc=async()=>{for(let k=0;k<3;k++){const c=await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/^(إغلاق|إلغاء|عودة|رجوع)$/.test((x.textContent||'').trim())&&x.offsetParent);if(b){b.click();return true;}return false;});if(!c)break;await sleep(600);} await p.keyboard.press('Escape'); await sleep(600);};
+  const esc=async()=>{for(let k=0;k<4;k++){const c=await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(x=>/^(عودة|إغلاق|إلغاء|رجوع)$/.test((x.textContent||'').trim())&&x.offsetParent);if(b){b.click();return true;}return false;});if(!c)break;await sleep(700);} await p.keyboard.press('Escape'); await sleep(700);};
   for(const [title,name] of [['الرسائل الخاصة','pm'],['الحالات','statuses'],['الحائط','wall'],['المتجر','store']]){
-    const ok=await navClick(title); if(!ok){report.push({ed,w,page:name,missing:'nav '+title});continue;}
+    const ok=await navClick(title); if(!ok){report.push({ed,w,page:name,missing:'nav '+title});await esc();continue;}
     await shot(name); await esc();
   }
-  const menuOk=await navClick('القائمة'); await sleep(1500);
-  const profOk=await p.evaluate(()=>{const b=[...document.querySelectorAll('button,a,div[role=button]')].find(x=>/الملف الشخصي|ملفي/.test((x.textContent||'').trim())&&x.offsetParent);if(b){b.click();return true;}return false;});
-  await sleep(1600);
-  if(menuOk) await shot(profOk?'profile':'menu');
+  const profOk=await p.evaluate(()=>{const b=document.querySelector('.z5pq')||[...document.querySelectorAll('aside button,aside a')].find(x=>/الملف|حسابي/.test(x.getAttribute('title')||''));if(b){b.click();return true;}return false;});
+  if(profOk){await sleep(1800);await shot('profile');}else report.push({ed,w,page:'profile',missing:'account-btn'});
   await p.close();
  }
  console.log(JSON.stringify(report,null,1));

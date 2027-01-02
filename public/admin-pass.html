@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تغيير كلمة سر الإدارة</title>
+<style>body{font-family:Tajawal,system-ui,sans-serif;background:#eef2f7;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}
+.card{background:#fff;padding:28px;border-radius:16px;box-shadow:0 8px 30px #0002;width:min(420px,92vw)}
+h1{font-size:18px;margin:0 0 18px}label{display:block;font-size:13px;margin:12px 0 6px;color:#444}
+input{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:15px}
+button{margin-top:18px;width:100%;padding:12px;border:0;border-radius:10px;background:#e07430;color:#fff;font-size:16px;font-weight:700}
+#msg{margin-top:12px;font-size:14px;min-height:20px}</style></head>
+<body><div class="card"><h1>تغيير كلمة سر حساب الإدارة</h1>
+<form id="f"><label>كلمة السر الجديدة</label><input id="a" type="password" autocomplete="new-password" required>
+<label>تأكيد كلمة السر</label><input id="b" type="password" autocomplete="new-password" required>
+<button type="submit">حفظ</button><div id="msg"></div></form></div>
+<script>
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const a = document.getElementById('a').value, b = document.getElementById('b').value, m = document.getElementById('msg');
+  if (a !== b) { m.textContent = 'الكلمتان غير متطابقتين'; m.style.color = '#b91c1c'; return; }
+  const r = await fetch('/api/admin/password', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include', body: JSON.stringify({ next: a }) });
+  const j = await r.json().catch(() => ({}));
+  m.style.color = j.ok ? '#15803d' : '#b91c1c';
+  m.textContent = j.ok ? ('تم تغيير كلمة السر للحساب: ' + j.user) : ('فشل: ' + (j.error || r.status));
+});
+</script></body></html>
