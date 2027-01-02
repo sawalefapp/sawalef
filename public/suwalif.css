@@ -178,3 +178,6 @@
 .z1wq > .fr[class*="look_"]::after,
 .z1wq > .fr[class*="frame_"]::after { display: none; }
 .z1wq > .fr > .sw-fr { margin: 0; }
+
+/* الإطار المربع مايلفش الصندوق نفسه (كان بيبان معيّن)، الألوان هي اللي بتلف جواه. */
+.sw-fr[class*="look_"]::after { animation-name: fr-spin !important; }
