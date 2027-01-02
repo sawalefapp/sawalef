@@ -171,3 +171,10 @@
 [data-ver="adv"] .mbody > .sw-rank img { width: 15px; height: 15px; }
 [data-ver="adv"] [class*="rk-"] > .sw-rank { display: inline-flex; align-items: center; margin: 0 3px; }
 [data-ver="adv"] [class*="rk-"] > .sw-rank img { width: 16px; height: 16px; }
+
+
+/* شبكة أمان: الإطار في قائمة الأعضاء مايترسمش على غلاف فيه الصورة + أيقونة الرتبة
+   (الغلاف ده 39×20 فالحلقة تطلع بيضاوية). الإطار بيتحط على الصورة نفسها من suwalef-ui.js. */
+.z1wq > .fr[class*="look_"]::after,
+.z1wq > .fr[class*="frame_"]::after { display: none; }
+.z1wq > .fr > .sw-fr { margin: 0; }

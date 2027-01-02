@@ -84,35 +84,52 @@
     return framesByName.get(n) || '';
   }
 
-  // لُف الصورة في span.fr لو مش ملفوفة، أو ضيف الكلاس على الأب لو الصورة هي ابنه الوحيد
-  function dressAvatar(img, code) {
-    if (!img || !code || !img.parentElement) return;
-    const parent = img.parentElement;
-    if (parent.classList.contains('fr')) {
-      if (!parent.classList.contains(code)) {
-        [...parent.classList].filter((c) => c.indexOf('look_') === 0 || c.indexOf('frame_') === 0).forEach((c) => parent.classList.remove(c));
-        parent.classList.add(code);
-      }
-      return;
+  // إطار الصورة: دايمًا حوالين الصورة نفسها وبمقاسها وبشكلها.
+  // المشكلة اللي كانت: في قائمة الأعضاء غلاف الصورة (.fr) فيه الصورة + أيقونة الرتبة،
+  // فالإطار كان بيترسم على الغلاف (39×20) ويطلع بيضاوي بدل ما يبقى مربع حوالين الصورة.
+  function stripFrame(el) {
+    if (!el || !el.classList) return;
+    [...el.classList].filter((c) => /^(look_|frame_)/.test(c)).forEach((c) => el.classList.remove(c));
+  }
+
+  function squareFrame(img, code) {
+    if (!img || !code) return;
+    const cs = getComputedStyle(img);
+    const radius = cs.borderRadius && cs.borderRadius !== '0px' ? cs.borderRadius : '3px';
+    const rect = img.getBoundingClientRect();
+    const w = Math.round(rect.width) || 20;
+    const h = Math.round(rect.height) || w;
+    let wrap = img.parentElement;
+    if (!wrap) return;
+    const mine = wrap.classList.contains('sw-fr');
+    const single = wrap.classList.contains('fr') && wrap.children.length === 1;
+    if (!mine && !single) {
+      const nw = document.createElement('span');
+      nw.className = 'fr sw-fr';
+      wrap.insertBefore(nw, img);
+      nw.appendChild(img);
+      if (wrap.classList.contains('fr')) stripFrame(wrap);
+      wrap = nw;
     }
-    if (img.dataset.swFrame === code) return;
-    const onlyChild = parent.children.length === 1 && parent.firstElementChild === img;
-    if (onlyChild && parent.tagName !== 'BUTTON' || (onlyChild && parent.tagName === 'BUTTON' && parent.classList.contains('z1lq'))) {
-      parent.classList.add('fr', code);
-      img.dataset.swFrame = code;
-      return;
-    }
-    const wrap = document.createElement('span');
-    wrap.className = 'fr ' + code;
+    if (!wrap.classList.contains('sw-fr')) wrap.classList.add('sw-fr');
+    stripFrame(wrap);
+    wrap.classList.add('fr', code);
+    wrap.style.setProperty('--fr-r', radius);
+    wrap.style.setProperty('--fr-w', '2px');
+    wrap.style.borderRadius = radius;
     wrap.style.display = 'inline-flex';
     wrap.style.alignItems = 'center';
     wrap.style.justifyContent = 'center';
-    wrap.style.borderRadius = '50%';
     wrap.style.flex = 'none';
-    parent.insertBefore(wrap, img);
-    wrap.appendChild(img);
+    wrap.style.width = w + 'px';
+    wrap.style.height = h + 'px';
     img.dataset.swFrame = code;
   }
+
+  function dressAvatar(img, code) {
+    squareFrame(img, code);
+  }
+  window.__swFrame = squareFrame;
 
   function memberName(row) {
     const el = row.querySelector('.z1oq bdi, .z1oq, .uname, .mname bdi, .mname');
