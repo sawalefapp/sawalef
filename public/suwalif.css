@@ -186,3 +186,8 @@
 [class*="look_"]::after, [class*="frame_"]::after,
 [class*="look_"] > .sw-fr, .sw-fr[class*="look_"],
 .fr[class*="look_"], .fr[class*="frame_"] { border-radius: 2px !important; }
+
+/* الصورة نفسها والحلقة: مربعة في أي مكان فيه إطار (الستايل بيحط .fr img دائرة و--fr-r 50%) */
+.fr[class*="look_"], .fr[class*="frame_"], .sw-fr { --fr-r: 2px !important; }
+.fr[class*="look_"] img, .fr[class*="frame_"] img, .sw-fr img { border-radius: 2px !important; }
+.fr[class*="look_"]::after, .fr[class*="frame_"]::after, .sw-fr::after { border-radius: 2px !important; }
