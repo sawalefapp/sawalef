@@ -279,23 +279,36 @@ function attach(io, ctx) {
     // ---------- الحالات (متخزنة في قاعدة البيانات) ----------
     const statusOut = (s, u) => {
       const owner = publicUser(store.userById(s.user_id)) || { id: s.user_id, name: '—' };
+      const seen = u ? (s.viewers || []).includes(u.id) : false;
       return {
         id: s.id,
         user: owner,
         text: s.text,
         image: s.image || '',
         color: s.color || '',
+        type: s.image ? 'image' : 'text',
         date: Math.floor(s.ts / 1000),
         viewers: (s.viewers || []).length,
-        allSeen: u ? (s.viewers || []).includes(u.id) : false,
+        seen,
+        allSeen: seen,
       };
     };
     socket.on('status:list', (_p, cb) => {
       const u = me();
       const all = store.statusAll();
       const mine = all.filter((s) => s.user_id === u.id).map((s) => statusOut(s, u));
-      const others = all.filter((s) => s.user_id !== u.id).map((s) => statusOut(s, u));
-      const unseen = others.filter((s) => !(s.viewers || []).includes(u.id)).length;
+      // الواجهة بتستقبل «others» مجمّعة بالعضو: [{user, items:[...], allSeen}]
+      const groups = new Map();
+      for (const s of all) {
+        if (s.user_id === u.id) continue;
+        const item = statusOut(s, u);
+        let g = groups.get(s.user_id);
+        if (!g) { g = { user: item.user, items: [], allSeen: true }; groups.set(s.user_id, g); }
+        g.items.push(item);
+        if (!item.seen) g.allSeen = false;
+      }
+      const others = [...groups.values()];
+      const unseen = others.filter((g) => !g.allSeen).length;
       return reply(cb, { others, mine, seen: unseen });
     });
     socket.on('status:new', ({ text, image, color } = {}, cb) => {
