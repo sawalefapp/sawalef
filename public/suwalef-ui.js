@@ -133,8 +133,11 @@
     wrap.style.alignItems = 'center';
     wrap.style.justifyContent = 'center';
     wrap.style.flex = 'none';
-    wrap.style.width = w + 'px';
-    wrap.style.height = h + 'px';
+    // مابنحددش مقاس ثابت: الغلاف بياخد مقاس الصورة نفسها زي ما هي (ماينفعش الصورة تصغر)
+    wrap.style.width = '';
+    wrap.style.height = '';
+    wrap.style.minWidth = '0';
+    wrap.style.minHeight = '0';
     img.dataset.swFrame = code;
   }
 
