@@ -640,7 +640,16 @@ function attach(io, ctx) {
     socket.on('voice:speakers', ({ roomId } = {}, cb) => reply(cb, speakersPayload(Number(roomId) || 0)));
 
     socket.on('call:token', ({ peerId } = {}, cb) => reply(cb, { url: 'native:call', token: String(peerId || 0), ice: rtcIceServers() }));
-    socket.on('call:start', off('call_offline'));
+    socket.on('call:start', ({ peerId } = {}, cb) => {
+      const u = me();
+      const peer = store.userById(Number(peerId) || 0);
+      if (!peer || peer.id === u.id) return fail(cb, 'bad_peer');
+      const online = ctx.socketsFor(peer.id).length > 0;
+      if (!online) return fail(cb, 'call_offline');
+      calls.set(u.id, { peerId: peer.id, at: Date.now() });
+      for (const sk of ctx.socketsFor(peer.id)) sk.emit('call:event', { type: 'ring', peerId: u.id, peer: publicUser(u) });
+      return reply(cb, { ok: true, peer: publicUser(peer) });
+    });
     // المكالمة: الطلب والرد والإغلاق بين عضوين
     const calls = ctx.calls || (ctx.calls = new Map()); // callerId -> {peerId, at}
     socket.on('call:answer', ({ peerId, accept } = {}, cb) => {
