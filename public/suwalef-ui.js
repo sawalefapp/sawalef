@@ -104,6 +104,15 @@
 
   function squareFrame(img, code) {
     if (!img || !code) return;
+    // مايتضافش الغلاف مرتين: لو الصورة متغلفة خلاص بنفس الإطار، خلاص
+    const cur = img.parentElement;
+    if (cur && cur.classList && cur.classList.contains('sw-fr')) {
+      if (img.dataset.swFrame === code) return;
+      cur.classList.remove(...[...cur.classList].filter((c) => /^(look_|frame_)/.test(c)));
+      cur.classList.add('fr', code);
+      img.dataset.swFrame = code;
+      return;
+    }
     const cs = getComputedStyle(img);
     const rect = img.getBoundingClientRect();
     const w = Math.round(rect.width) || 20;
@@ -181,6 +190,8 @@
     });
     // مسح شامل: أي إطار في أي مكان في الموقع (الكارت فوق القائمة، الكومبوزر، الهيدر، المودالات، البروفايل…)
     document.querySelectorAll('[class*="look_"], [class*="frame_"]').forEach((el) => {
+      // البروفايل ليه مساره الخاص تحت — عشان مايتضافش غلافين على نفس الصورة
+      if (el.closest && (el.closest('.zd7q') || el.closest('section[aria-label]'))) return;
       const cls = String(el.className || '');
       const m = /(?:^|\s)((?:look|frame)_[a-z0-9_]+)/i.exec(cls);
       if (!m) return;
