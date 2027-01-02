@@ -543,7 +543,7 @@ function attach(io, ctx) {
           n: Number(room.micSeats || room.mics || 4),
           closed,
           rank: Number(room.micRank || 0),
-          song: null,
+          song: (ctx.voiceSongs && ctx.voiceSongs.get(roomId)) || null,
         },
       };
     };
@@ -602,9 +602,113 @@ function attach(io, ctx) {
       broadcastSpeakers(id);
       reply(cb, { ok: true, seat: seatOf(id, u.id), speakers: speakersPayload(id) });
     });
+    // إنزال عضو من المايك (إداري أو الأعلى رتبة)
+    socket.on('voice:remove', ({ roomId, userId } = {}, cb) => {
+      const u = me();
+      const id = Number(roomId) || 0;
+      const target = Number(userId) || 0;
+      if (!target) return fail(cb, 'bad_user');
+      if (!(u.rank >= 50 || u.id === target)) return fail(cb, 'no_permission');
+      const m = seatsByRoom.get(id);
+      if (m) for (const [seat, rec] of m) if (rec.id === target) m.delete(seat);
+      broadcastSpeakers(id);
+      for (const sk of ctx.socketsFor(target)) sk.emit('voice:removed', { roomId: id });
+      return reply(cb, { ok: true, speakers: speakersPayload(id) });
+    });
+    // مشاركة أغنية في الغرفة
+    const songs = ctx.voiceSongs || (ctx.voiceSongs = new Map());
+    socket.on('voice:song', ({ roomId, id: songId } = {}, cb) => {
+      const u = me();
+      const rid = Number(roomId) || 0;
+      if (!songId) return fail(cb, 'bad_song');
+      const song = { id: String(songId), by: publicUser(u), pos: 0, t0: Date.now() };
+      songs.set(rid, song);
+      broadcastSpeakers(rid);
+      io.to('room:' + rid).emit('voice:song', { roomId: rid, song });
+      return reply(cb, { ok: true, song });
+    });
+    socket.on('voice:song:stop', ({ roomId } = {}, cb) => {
+      const u = me();
+      const rid = Number(roomId) || 0;
+      const cur = songs.get(rid);
+      if (cur && cur.by && cur.by.id !== u.id && !(u.rank >= 50)) return fail(cb, 'no_permission');
+      songs.delete(rid);
+      broadcastSpeakers(rid);
+      io.to('room:' + rid).emit('voice:song:stop', { roomId: rid });
+      return reply(cb, { ok: true });
+    });
+    socket.on('voice:speakers', ({ roomId } = {}, cb) => reply(cb, speakersPayload(Number(roomId) || 0)));
+
     socket.on('call:token', ({ peerId } = {}, cb) => reply(cb, { url: 'native:call', token: String(peerId || 0), ice: rtcIceServers() }));
     socket.on('call:start', off('call_offline'));
-    socket.on('cast:start', ({ roomId, video } = {}, cb) => reply(cb, { url: 'native:cast', token: String(roomId || 0), video: !!video, ice: rtcIceServers() }));
+    // المكالمة: الطلب والرد والإغلاق بين عضوين
+    const calls = ctx.calls || (ctx.calls = new Map()); // callerId -> {peerId, at}
+    socket.on('call:answer', ({ peerId, accept } = {}, cb) => {
+      const u = me();
+      const peer = Number(peerId) || 0;
+      if (!peer) return fail(cb, 'bad_peer');
+      if (accept) calls.set(u.id, { peerId: peer, at: Date.now() });
+      else calls.delete(peer);
+      for (const sk of ctx.socketsFor(peer)) sk.emit('call:event', { type: accept ? 'accepted' : 'rejected', peerId: u.id, peer: publicUser(u) });
+      return reply(cb, { ok: true, accepted: !!accept });
+    });
+    socket.on('call:end', (_p, cb) => {
+      const u = me();
+      const rec = calls.get(u.id);
+      const peer = rec ? rec.peerId : 0;
+      calls.delete(u.id);
+      if (peer) for (const sk of ctx.socketsFor(peer)) sk.emit('call:event', { type: 'ended', peerId: u.id });
+      for (const [k, v] of [...calls]) if (v.peerId === u.id) { calls.delete(k); for (const sk of ctx.socketsFor(k)) sk.emit('call:event', { type: 'ended', peerId: u.id }); }
+      return reply(cb, { ok: true });
+    });
+
+    // البث: الحالة والمشاهدون والإيقاف والاستثناء
+    const casts = ctx.casts || (ctx.casts = new Map()); // roomId -> Map(userId -> {video, startedAt, exclude:Set})
+    const castState = (roomId) => {
+      const m = casts.get(roomId) || new Map();
+      const list = [];
+      for (const [uid, rec] of m) {
+        const cu = publicUser(store.userById(uid));
+        if (cu) list.push({ user: cu, roomId, video: !!rec.video, startedAt: rec.startedAt });
+      }
+      return list;
+    };
+    const broadcastCast = (roomId) => io.to('room:' + roomId).emit('cast:state', { roomId, casts: castState(roomId) });
+    socket.on('cast:stop', ({ roomId, userId } = {}, cb) => {
+      const u = me();
+      const rid = Number(roomId) || 0;
+      const target = Number(userId) || u.id;
+      const m = casts.get(rid);
+      if (m) m.delete(target);
+      broadcastCast(rid);
+      io.to('room:' + rid).emit('cast:ended', { roomId: rid, userId: target, reason: 'stopped' });
+      return reply(cb, { ok: true });
+    });
+    socket.on('cast:unwatch', ({ roomId, userId } = {}, cb) => {
+      const rid = Number(roomId) || 0;
+      const target = Number(userId) || 0;
+      for (const sk of ctx.socketsFor(target)) sk.emit('cast:unwatched', { roomId: rid, userId: me().id });
+      return reply(cb, { ok: true });
+    });
+    socket.on('cast:viewers', ({ roomId } = {}, cb) => reply(cb, { roomId: Number(roomId) || 0, users: roomUsers(Number(roomId) || 0) }));
+    socket.on('cast:exclude', ({ roomId, userId } = {}, cb) => {
+      const u = me();
+      const rid = Number(roomId) || 0;
+      const target = Number(userId) || 0;
+      const m = casts.get(rid);
+      const rec = m && m.get(u.id);
+      if (rec) { rec.exclude = rec.exclude || new Set(); rec.exclude.add(target); }
+      for (const sk of ctx.socketsFor(target)) sk.emit('cast:ended', { roomId: rid, userId: u.id, reason: 'excluded' });
+      return reply(cb, { ok: true });
+    });
+    socket.on('cast:start', ({ roomId, video } = {}, cb) => {
+      const u = me();
+      const rid = Number(roomId) || 0;
+      if (!casts.has(rid)) casts.set(rid, new Map());
+      casts.get(rid).set(u.id, { video: !!video, startedAt: Date.now(), exclude: new Set() });
+      broadcastCast(rid);
+      return reply(cb, { url: 'native:cast', token: String(rid), video: !!video, ice: rtcIceServers() });
+    });
     socket.on('cast:watch', ({ roomId, userId } = {}, cb) => reply(cb, { url: 'native:cast', token: String(roomId || 0), userId: Number(userId || 0), ice: rtcIceServers() }));
     socket.on('wall:post', off('no_permission'));
     socket.on('status:add', off('stories_off'));
