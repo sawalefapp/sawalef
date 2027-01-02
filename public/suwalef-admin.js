@@ -2,13 +2,16 @@
 (function () {
   if (!/^\/admin/.test(location.pathname || '')) return;
   var names = new Map();
+  var tries = 0;
   function load() {
-    fetch('/api/admin/store', { credentials: 'include' })
+    fetch('/api/admin/store', { credentials: 'include', cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         ((j && j.items) || []).forEach(function (it) { if (it && it.code) names.set(String(it.code), String(it.name || it.code)); });
+        if (!names.size && tries++ < 10) setTimeout(load, 1000);
+        else if (names.size) relabel();
       })
-      .catch(function () {});
+      .catch(function () { if (tries++ < 10) setTimeout(load, 1000); });
   }
   function relabel() {
     if (!names.size) return;
