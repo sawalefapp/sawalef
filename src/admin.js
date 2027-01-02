@@ -376,7 +376,11 @@ const PARTS = {
     const list = ctx.announces || (ctx.announces = []);
     return { items: list.slice().reverse().map((x) => ({ ...x, from: x.from || { name: x.fromName || 'الإدارة' } })) };
   },
-  'auto-messages': () => ({ items: [], messages: [] }),
+  'auto-messages': () => {
+    let items = [];
+    try { const v = JSON.parse(store.getSetting('auto_messages', '[]')); items = Array.isArray(v) ? v : []; } catch { items = []; }
+    return { items, messages: items };
+  },
   filters: () => {
     const raw = (k) => {
       try { const v = JSON.parse(store.getSetting('filter_' + k, '[]')); return Array.isArray(v) ? v : []; } catch { return []; }
@@ -492,6 +496,42 @@ async function handleAdmin(req, res, url, user, ctx) {
       if (body.fee !== undefined) store.setSetting('verify_fee', String(Math.max(0, Math.trunc(Number(body.fee) || 0))));
       if (body.months !== undefined) store.setSetting('verify_months', String(Math.max(1, Math.trunc(Number(body.months) || 1))));
       return done({ fee: Number(store.getSetting('verify_fee', '100') || 0), months: Number(store.getSetting('verify_months', '1') || 1) });
+    }
+    // الرسائل التلقائية: إضافة/حفظ/حذف/إرسال فوري
+    if (part === 'auto-messages' || /^auto-messages\/\d+\/(send|delete)$/.test(part)) {
+      const load = () => { try { const v = JSON.parse(store.getSetting('auto_messages', '[]')); return Array.isArray(v) ? v : []; } catch { return []; } };
+      const save = (v) => store.setSetting('auto_messages', JSON.stringify(v.slice(0, 100)));
+      const m = /^auto-messages\/(\d+)\/(send|delete)$/.exec(part);
+      if (m) {
+        const id = Number(m[1]);
+        const items = load();
+        const at = items.findIndex((x) => Number(x.id) === id);
+        if (at < 0) return send(res, 404, { error: 'not_found' });
+        if (m[2] === 'delete') {
+          items.splice(at, 1);
+          save(items);
+          return done({ deleted: id });
+        }
+        // إرسال فوري للغرف اللي فيها أحد
+        if (ctx.autoSend) ctx.autoSend(items[at]);
+        return done({ sent: id });
+      }
+      const body2 = body || {};
+      const items = load();
+      const id = Number(body2.id || 0);
+      const row = {
+        id: id || Date.now(),
+        roomId: Number(body2.roomId || 0),
+        text: String(body2.text || '').trim().slice(0, 300),
+        color: String(body2.color || '').slice(0, 20),
+        every: Math.max(1, Math.min(1440, Number(body2.every) || 10)),
+        active: body2.active === undefined ? true : !!body2.active,
+      };
+      if (!row.text) return send(res, 400, { error: 'empty' });
+      const at = items.findIndex((x) => Number(x.id) === id);
+      if (at >= 0) items[at] = { ...items[at], ...row }; else items.unshift(row);
+      save(items);
+      return done({ items });
     }
     // المايك والبث الآن: إنزال عن المايك / إيقاف البث
     if (part === 'live/stop') {

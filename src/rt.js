@@ -42,6 +42,33 @@ function attach(io, ctx) {
   }
   ctx.presence = { roomUsers, broadcastRoomUsers };
   // عدّاد الخاص/الإشعارات بيتحسب لكل عضو لوحده (الواجهة بتقرا badges.private و badges.notifs)
+  // الرسائل التلقائية: بتتبعت كل «every» دقيقة للغرف اللي فيها أحد
+  ctx.autoSend = (item, force) => {
+    if (!item || !item.text) return 0;
+    const ids = Number(item.roomId) ? [Number(item.roomId)] : store.rooms().map((x) => x.id);
+    let sent = 0;
+    for (const rid of ids) {
+      const online = (presence.get(rid) || new Map()).size;
+      if (!online) continue;
+      const msg = store.addMessage({ roomId: rid, userId: 1, kind: 'auto', text: String(item.text).slice(0, 300) });
+      io.to('room:' + rid).emit('msg:new', msg);
+      sent += 1;
+    }
+    return sent;
+  };
+  const autoTimer = setInterval(() => {
+    let items = [];
+    try { const v = JSON.parse(store.getSetting('auto_messages', '[]')); items = Array.isArray(v) ? v : []; } catch { return; }
+    let changed = false;
+    for (const it of items) {
+      if (!it.active) continue;
+      const every = Math.max(1, Number(it.every) || 10) * 60000;
+      if (Date.now() - Number(it.lastSent || 0) < every) continue;
+      if (ctx.autoSend(it)) { it.lastSent = Date.now(); changed = true; }
+    }
+    if (changed) store.setSetting('auto_messages', JSON.stringify(items));
+  }, 30000);
+  if (autoTimer.unref) autoTimer.unref();
   ctx.sendCounts = (uid) => {
     const payload = ctx.countsFor(uid);
     for (const sk of (byUser.get(Number(uid)) || [])) sk.emit('counts', payload);
