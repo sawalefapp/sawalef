@@ -356,7 +356,21 @@ const PARTS = {
     return { casts: snap.casts, speakers: snap.speakers, live: [...snap.casts, ...snap.speakers], streams: [] };
   },
   // طلبات التوثيق — الواجهة بتقرا fee/months/pending.length
-  verify: () => ({ pending: [], verified: [], members: [], fee: 0, months: [] }),
+  // طلبات التوثيق — طلبات حقيقية من الأعضاء + الموثّقون فعلاً
+  verify: () => {
+    let reqs = [];
+    try { const v = JSON.parse(store.getSetting('verify_requests', '[]')); reqs = Array.isArray(v) ? v : []; } catch { reqs = []; }
+    const db = store.raw();
+    const verified = db.prepare('SELECT * FROM users WHERE verified = 1').all()
+      .map((u) => ({ user: publicUser(u), until: Number(u.verified_until || 0) }));
+    return {
+      pending: reqs.map((r) => ({ id: r.id, user: publicUser(store.userById(r.userId) || { id: r.userId, name: '—' }), fee: Number(r.fee || 0), created: Math.floor(Number(r.at || 0) / 1000) })),
+      verified,
+      members: [],
+      fee: Number(store.getSetting('verify_fee', '100') || 0),
+      months: Number(store.getSetting('verify_months', '1') || 1),
+    };
+  },
   fortban: () => ({ bans: [], links: [], attempts: [] }),
   announcements: (ctx) => {
     const list = ctx.announces || (ctx.announces = []);
@@ -454,6 +468,31 @@ async function handleAdmin(req, res, url, user, ctx) {
       return send(res, 200, { ok: true, part, action, ...extra });
     };
 
+    // التوثيق: قبول/رفض طلب، وحفظ الرسوم والمدة
+    if (part === 'verify' || /^verify\/\d+$/.test(part)) {
+      const list = () => { try { const v = JSON.parse(store.getSetting('verify_requests', '[]')); return Array.isArray(v) ? v : []; } catch { return []; } };
+      const save = (v) => store.setSetting('verify_requests', JSON.stringify(v.slice(0, 200)));
+      const reqId = /^verify\/(\d+)$/.test(part) ? Number(part.split('/')[1]) : Number(body.id || 0);
+      if (reqId) {
+        const reqs = list();
+        const at = reqs.findIndex((r) => Number(r.id) === reqId);
+        if (at < 0) return send(res, 404, { error: 'request_not_found' });
+        const req = reqs[at];
+        const target = store.userById(Number(req.userId));
+        if (body.approve) {
+          if (target) { store.setVerified(Number(req.userId), true); store.notify(Number(req.userId), 'verify', 'تم توثيق حسابك'); }
+        } else if (target) {
+          if (Number(req.fee) > 0) store.addGold(Number(req.userId), Number(req.fee));
+          store.notify(Number(req.userId), 'verify', 'رُفض طلب التوثيق وأُعيدت الرسوم');
+        }
+        reqs.splice(at, 1);
+        save(reqs);
+        return done({ approved: !!body.approve, userId: req.userId });
+      }
+      if (body.fee !== undefined) store.setSetting('verify_fee', String(Math.max(0, Math.trunc(Number(body.fee) || 0))));
+      if (body.months !== undefined) store.setSetting('verify_months', String(Math.max(1, Math.trunc(Number(body.months) || 1))));
+      return done({ fee: Number(store.getSetting('verify_fee', '100') || 0), months: Number(store.getSetting('verify_months', '1') || 1) });
+    }
     // المايك والبث الآن: إنزال عن المايك / إيقاف البث
     if (part === 'live/stop') {
       const kind = String(body.kind || 'mic');

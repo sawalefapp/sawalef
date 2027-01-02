@@ -421,6 +421,28 @@ function attach(io, ctx) {
     // ---------- الإعلانات ----------
     // الواجهة بتقرا announce:list.items و announce:pending كمصفوفة، وannounce:send بيرجّع الإعلان نفسه
     const ANNOUNCES = ctx.announces || (ctx.announces = []);
+    // التوثيق: حالة العضو + إرسال الطلب (بيتخصم الرسوم وتترجع لو اترفض)
+    const verifyFee = () => Math.max(0, Number(store.getSetting('verify_fee', '100') || 0));
+    const verifyMonths = () => Math.max(1, Number(store.getSetting('verify_months', '1') || 1));
+    const verifyList = () => { try { const v = JSON.parse(store.getSetting('verify_requests', '[]')); return Array.isArray(v) ? v : []; } catch { return []; } };
+    socket.on('verify:state', (_p, cb) => {
+      const u = me();
+      const mine = verifyList().find((x) => Number(x.userId) === u.id) || null;
+      return reply(cb, { gold: u.gold, fee: verifyFee(), months: verifyMonths(), verified: !!u.verified, until: Number(u.verified_until || 0), pending: !!mine });
+    });
+    socket.on('verify:ask', (_p, cb) => {
+      const u = me();
+      if (u.verified) return fail(cb, 'already_verified');
+      const list = verifyList();
+      if (list.some((x) => Number(x.userId) === u.id)) return fail(cb, 'pending');
+      const fee = verifyFee();
+      if (fee > 0 && Number(u.gold) < fee) return fail(cb, 'no_gold');
+      if (fee > 0) store.addGold(u.id, -fee);
+      list.push({ id: Date.now(), userId: u.id, fee, at: Date.now() });
+      store.setSetting('verify_requests', JSON.stringify(list.slice(0, 200)));
+      return reply(cb, { gold: store.userById(u.id).gold, fee, months: verifyMonths(), verified: false, pending: true });
+    });
+
     socket.on('announce:list', (_p, cb) => reply(cb, { items: ANNOUNCES.slice(0, 50) }));
     socket.on('announce:pending', ({ after } = {}, cb) => reply(cb, ANNOUNCES.filter((a) => a.id > Number(after || 0))));
     socket.on('announce:send', ({ text } = {}, cb) => {
