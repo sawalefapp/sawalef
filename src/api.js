@@ -74,10 +74,13 @@ function ipBans() {
     return Array.isArray(v) ? v : [];
   } catch { return []; }
 }
-// آخر عنوان في X-Forwarded-For هو اللي ضافه الـproxy بتاعنا، وأول واحد ممكن العميل يزوّره
+// عنوان العميل الحقيقي: Cloudflare بيحط CF-Connecting-IP ومابيتزوّرش،
+// ولو مش موجود بناخد أول عنوان في X-Forwarded-For (آخر عنوان في السلسلة بيبقى hop داخلي من الـproxy)
 function clientIp(req) {
+  const cf = String(req.headers['cf-connecting-ip'] || '').split(',')[0].trim();
+  if (cf) return cf.replace(/^::ffff:/, '');
   const xf = String(req.headers['x-forwarded-for'] || '').split(',').map((x) => x.trim()).filter(Boolean);
-  const ip = xf.length ? xf[xf.length - 1] : String((req.socket && req.socket.remoteAddress) || '');
+  const ip = xf.length ? xf[0] : String((req.socket && req.socket.remoteAddress) || '');
   return ip.replace(/^::ffff:/, '');
 }
 function ipIsBanned(ip) {

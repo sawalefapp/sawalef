@@ -411,7 +411,7 @@ async function handleAdmin(req, res, url, user, ctx) {
   }
   // تشخيص: العنوان اللي السيرفر شايفه للطلب ده (بيستخدمه الأدمن في الحظر)
   if (req.method === 'GET' && part === 'client-ip') {
-    return send(res, 200, { ip: clientIp(req), xff: String(req.headers['x-forwarded-for'] || '') });
+    return send(res, 200, { ip: clientIp(req), cf: String(req.headers['cf-connecting-ip'] || ''), xff: String(req.headers['x-forwarded-for'] || '') });
   }
   if (req.method === 'POST') {
     const body = await readBody(req);
