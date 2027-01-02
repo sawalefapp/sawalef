@@ -481,6 +481,16 @@ async function handleApi(req, res, url, ctx) {
   if (p === '/api/youtube/search') return send(res, 400, { error: 'youtube_off' });
 
   // ---------- لوحة التحكم ----------
+  if (p === '/api/admin/password' && method === 'POST') {
+    const u = currentUser(req);
+    if (!u || u.rank < 100) return send(res, 403, { error: 'no_permission' });
+    const body = await readJson(req);
+    const next = String(body.next || '');
+    if (next.length < 10 || next.length > 72) return send(res, 400, { error: 'bad_password' });
+    store.setPassword(u.id, next);
+    return send(res, 200, { ok: true, user: u.name });
+  }
+
   if (p.startsWith('/api/admin')) {
     const u = currentUser(req);
     if (!u || u.rank < 70) return send(res, 403, { error: 'no_permission' });

@@ -272,6 +272,11 @@ const store = {
   userById(id) {
     return db.prepare('SELECT * FROM users WHERE id = ?').get(id);
   },
+  setPassword(userId, pw) {
+    touchDirty();
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash(pw), Number(userId));
+    return true;
+  },
   checkPassword(row, pw) {
     return !!row && !!row.password_hash && row.password_hash === hash(pw);
   },
