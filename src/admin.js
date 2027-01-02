@@ -120,6 +120,31 @@ const PARTS = {
   ips: () => ({ ips: [] }),
   logs: () => ({ logs: [] }),
   inbox: () => ({ inbox: [] }),
+  'settings/skin': () => {
+    const skin = store.getSetting('skin', 'base') || 'base';
+    const val = (k, def) => store.getSetting(k, def);
+    return {
+      groups: [
+        {
+          id: 'skin',
+          title: 'السكين',
+          fields: [
+            { key: 'skin', label: 'سكين الشات (الإصدار الكلاسيكي)', type: 'select', value: skin, options: [['base', 'الأساسي'], ['warm', 'دافئ'], ['night', 'ليلي']] },
+          ],
+        },
+        {
+          id: 'theme',
+          title: 'الألوان والتصميم',
+          fields: [
+            { key: 'mainColor', label: 'اللون الرئيسي', type: 'text', value: val('mainColor', '#e07430') },
+            { key: 'chatBg', label: 'خلفية الدردشة', type: 'text', value: val('chatBg', '') },
+            { key: 'bubbleRadius', label: 'استدارة الفقاعات', type: 'number', min: 0, max: 30, value: val('bubbleRadius', '14') },
+            { key: 'darkMode', label: 'الوضع الليلي افتراضياً', type: 'toggle', value: val('darkMode', '0') },
+          ],
+        },
+      ],
+    };
+  },
   store: () => {
     const d = shopCatalog();
     return {
@@ -151,8 +176,12 @@ const PARTS = {
     const rows = gifts.map((g) => ({ ...g, catId: byName.get(String(g && g.cat ? g.cat : '')) || 0 }));
     return { gifts: rows, categories, items: rows };
   },
-  staff: () => ({ staff: [] }),
-  fakes: () => ({ fakes: [] }),
+  staff: () => {
+    const rows = store.raw().prepare('SELECT * FROM users WHERE rank >= 70 AND rank <> 999 ORDER BY rank DESC, id').all();
+    const members = rows.map((r) => ({ ...publicUser(r), grants: [] }));
+    return { staff: members, members };
+  },
+  fakes: () => ({ fakes: [], rooms: store.rooms(), total: 0 }),
   words: () => ({ words: [] }),
   live: () => ({ live: [] }),
   // طلبات التوثيق — الواجهة بتقرا fee/months/pending.length
@@ -160,8 +189,34 @@ const PARTS = {
   fortban: () => ({ bans: [], links: [], attempts: [] }),
   announcements: () => ({ items: [] }),
   'auto-messages': () => ({ items: [], messages: [] }),
-  filters: () => ({ words: [], filters: [], items: [] }),
-  licence: () => ({ licence: null, items: [], logs: [] }),
+  filters: () => {
+    const raw = (k) => {
+      try { const v = JSON.parse(store.getSetting('filter_' + k, '[]')); return Array.isArray(v) ? v : []; } catch { return []; }
+    };
+    return {
+      word: raw('word'),
+      spam: raw('spam'),
+      username: raw('username'),
+      email: raw('email'),
+      ips: raw('ips'),
+      words: raw('word'),
+      filters: [],
+      items: [],
+    };
+  },
+  licence: () => ({
+    licence: null,
+    version: '2.0.0',
+    title: 'نسخة سوالف — مرخّصة لصاحبها',
+    customer: 'سوالف',
+    domain: '',
+    expires: 0,
+    code: '',
+    install: '',
+    checked: 0,
+    items: [],
+    logs: [],
+  }),
   pages: () => ({ pages: [], items: [] }),
   radio: () => ({ streams: [], stations: [], items: [] }),
   stories: () => ({ stories: [], items: [] }),
