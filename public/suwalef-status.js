@@ -31,7 +31,8 @@
   function refresh() {
     if (!sock || !sock.connected) return;
     sock.emit('status:list', {}, function (res) {
-      if (res && res.others) { groups = res.others; window.__nxGroups = groups.length; paint(); }
+      var d = res && (res.data || res);
+      if (d && d.others) { groups = d.others; window.__nxGroups = groups.length; paint(); }
     });
   }
   function paint() {
@@ -107,7 +108,8 @@
     var it = null;
     for (var j = 0; j < g.items.length; j++) if ((g.items[j].text || '') === text) { it = g.items[j]; break; }
     if (!it) return;
-    sock.emit('status:viewers', { id: it.id }, function (list) {
+    sock.emit('status:viewers', { id: it.id }, function (r) {
+      var list = r && (r.data || r);
       if (!Array.isArray(list)) return;
       var num = ov.querySelector('.zhfq button span');
       if (num && String(list.length) !== num.textContent) num.textContent = String(list.length);
