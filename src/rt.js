@@ -3,7 +3,7 @@
    كل حدث طلب بيرجّع {ok:true,data} أو {ok:false,error}. */
 const { store, publicUser } = require('./store');
 const { SITE } = require('./config');
-const { blockedWord } = require('./api');
+const { blockedWord, maskWords } = require('./api');
 
 function rtcIceServers() {
   const servers = [
@@ -97,13 +97,12 @@ function attach(io, ctx) {
       if (!body && !upload) return fail(cb, 'empty');
       const mutedUntil = Number(store.getSetting('mute:' + u.id, '0') || 0);
       if (mutedUntil > Date.now()) return fail(cb, 'muted');
-      const bad = blockedWord(body, 'word');
-      if (bad) return fail(cb, 'filtered');
+      const safeBody = maskWords(body, 'word');
       if (body) {
         const last = store.history(room.id, 0, 1)[0];
         if (last && last.user && last.user.id === u.id && last.text === body && Date.now() - last.ts < 1500) return fail(cb, 'msg_same');
       }
-      const msg = store.addMessage({ roomId: room.id, userId: u.id, text: body, replyId: replyTo ? Number(replyTo) : null });
+      const msg = store.addMessage({ roomId: room.id, userId: u.id, text: safeBody, replyId: replyTo ? Number(replyTo) : null });
       io.to('room:' + room.id).emit('msg:new', msg);
       reply(cb, msg);
     });

@@ -84,6 +84,16 @@ function ipIsBanned(ip) {
   if (!ip) return false;
   return ipBans().some((b) => b && String(b.ip) === ip);
 }
+// الكلمات الممنوعة بتتحول نجوم في الرسالة (زي ما اللوحة بتقول) مش بتمنع الرسالة
+function maskWords(text, kind = 'word') {
+  let out = String(text || '');
+  const list = filterList(kind).filter((w) => w.length > 1).sort((a, b) => b.length - a.length);
+  for (const w of list) {
+    const re = new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    out = out.replace(re, (m) => '*'.repeat(m.length));
+  }
+  return out;
+}
 function blockedWord(text, kind = 'word') {
   const t = String(text || '').toLowerCase();
   if (!t) return '';
@@ -542,4 +552,4 @@ async function handleApi(req, res, url, ctx) {
   return send(res, 404, { error: 'not_found' });
 }
 
-module.exports = { handleApi, blockedWord, clientIp, ipIsBanned, filterList, ipBans, currentUser, parseCookies, COOKIE, send, setCookie, crypto };
+module.exports = { handleApi, blockedWord, maskWords, clientIp, ipIsBanned, filterList, ipBans, currentUser, parseCookies, COOKIE, send, setCookie, crypto };
