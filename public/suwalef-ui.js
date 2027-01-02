@@ -76,7 +76,17 @@
   const framesByName = new Map(); // اسم العضو -> كود الإطار
   let myFrame = '';
   let myName = '';
-  const roomId = () => { const m = /\/room\/(\d+)/.exec(location.pathname || ''); return m ? Number(m[1]) : 0; };
+  const roomId = () => {
+    const m = /\/room\/(\d+)/.exec(location.pathname || '');
+    if (m) return Number(m[1]);
+    const h = /room\/(\d+)/.exec(location.hash || '');
+    if (h) return Number(h[1]);
+    try {
+      const j = JSON.parse(sessionStorage.getItem('nx_room') || '{}');
+      if (j && j.r) return Number(j.r);
+    } catch { /* */ }
+    return 0;
+  };
 
   function frameOf(name) {
     const n = (name || '').trim();
