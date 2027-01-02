@@ -5,7 +5,7 @@
   var A = {
     users: 'members', 'members/all': 'members',
     skins: 'look/skins', looks: 'look/skins',
-    monitor: 'live', server: 'logs',
+    monitor: 'live', server: 'logs', 'monitor/live': 'live', 'monitor/logs': 'logs', 'monitor/radio': 'radio',
     ips: 'ban/ips', muted: 'ban/muted', banned: 'ban/banned', ban: 'ban/banned',
     filters: 'words/word', words: 'words/word',
     settings: 'points', 'settings/general': 'points', 'settings/points': 'points',
