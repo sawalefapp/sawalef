@@ -155,7 +155,14 @@ function attach(io, ctx) {
     });
 
     // ---------- الإشعارات ----------
-    socket.on('notif:list', (_p, cb) => reply(cb, store.notifications(me().id)));
+    socket.on('notif:list', (_p, cb) => {
+      const u = me();
+      const list = store.notifications(u.id);
+      // فتح قائمة الإشعارات بيعلّمها مقروءة وبيصفّر شارة الجرس
+      store.notifMarkSeen(u.id);
+      if (ctx.sendCounts) ctx.sendCounts(u.id);
+      return reply(cb, list);
+    });
 
     // ---------- أسطح لسه — بترجّع فراغ بشكل صحيح بدل ما الصفحة تتكسر ----------
     const empty = (data) => (_p, cb) => reply(cb, data);

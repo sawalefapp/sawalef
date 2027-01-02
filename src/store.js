@@ -686,6 +686,10 @@ const store = {
       }));
   },
 
+  notifMarkSeen(userId) {
+    touchDirty();
+    db.prepare('UPDATE notifications SET seen = 1 WHERE user_id = ? AND seen = 0').run(userId);
+  },
   notifUnread(userId) {
     return db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND seen = 0').get(userId).n;
   },
