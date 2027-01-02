@@ -43,6 +43,23 @@ const TIER_BASE = {
   vip: { name: 'VIP', order: 3, icon: 'nx_row_purple.svg', perks: [] },
 };
 
+// السجل الإداري: كل فعل من اللوحة بيتسجل عشان صفحة «السجل الإداري» تعرضه
+function logAdmin(user, part, action, body) {
+  try {
+    const db = store.raw();
+    const target = String(body && (body.name || body.word || body.ip || body.text || body.id || body.userId) || '').slice(0, 60);
+    const detail = Object.entries(body || {})
+      .filter(([k]) => !['action', 'part', 'text'].includes(k))
+      .map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : String(v)}`.slice(0, 80))
+      .join(' · ')
+      .slice(0, 300);
+    const row = { date: Math.floor(Date.now() / 1000), actor: (user && user.name) || '—', action: action || part, target, detail, part };
+    db.prepare('INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)').run('log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), JSON.stringify(row));
+    const old = db.prepare("SELECT key FROM settings WHERE key LIKE 'log_%' ORDER BY rowid DESC LIMIT -1 OFFSET 200").all();
+    for (const r of old) db.prepare('DELETE FROM settings WHERE key = ?').run(r.key);
+  } catch { /* السجل مش لازم يوقف الفعل */ }
+}
+
 function settingsGroups(section, defs) {
   const fields = defs.map(([key, label, type, min, max]) => {
     const raw = store.getSetting(key, '');
@@ -158,11 +175,12 @@ const PARTS = {
     return { muted };
   },
   ips: () => ({ ips: [] }),
-  logs: () => {
-    const rows = store.raw().prepare("SELECT * FROM settings WHERE key LIKE 'log_%' ORDER BY rowid DESC LIMIT 200").all()
+  logs: (ctx) => {
+    const page = Math.max(0, Number((ctx && ctx.search && ctx.search.get('page')) || 0));
+    const rows = store.raw().prepare("SELECT * FROM settings WHERE key LIKE 'log_%' ORDER BY rowid DESC LIMIT 100 OFFSET ?").all(page * 100)
       .map((r) => { try { return JSON.parse(r.value); } catch { return null; } })
       .filter(Boolean);
-    return { rows, logs: rows, page: 0 };
+    return { rows, logs: rows, page };
   },
   inbox: () => ({ inbox: [] }),
   // إعدادات الأقسام: كل قسم بيقرا settings/<id> وبيعرض groups[].fields[]
@@ -420,7 +438,10 @@ async function handleAdmin(req, res, url, user, ctx) {
     const body = await readBody(req);
     if (mId && !body.id && !body.userId) body.id = Number(mId[1]);
     const action = String(body.action || '');
-    const done = (extra) => send(res, 200, { ok: true, part, action, ...extra });
+    const done = (extra) => {
+      logAdmin(user, part, action || part, body);
+      return send(res, 200, { ok: true, part, action, ...extra });
+    };
 
     // الإعلانات: إرسال للجميع + حذف — الواجهة بتبعت {text} أو {remove:id}
     if (part === 'announcements') {
@@ -488,6 +509,7 @@ async function handleAdmin(req, res, url, user, ctx) {
       store.setSetting('mute:' + id, String(action === 'mute' ? Date.now() + hours * 3600 * 1000 : 0));
       return done({ muted: action === 'mute', until: action === 'mute' ? Date.now() + hours * 3600 * 1000 : 0 });
     }
+
     // إعدادات: أي مفتاح يتبعت بيتحفظ في settings (الشات/الغرف/الرسائل/الشحن)
     if (part === 'settings' || part === 'shop' || part === 'chat' || part === 'messages') {
       if (action === 'save' || action === 'topup' || action === 'set') {
