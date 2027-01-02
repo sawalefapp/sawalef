@@ -17,7 +17,7 @@ function applySiteSettings() {
   const ar = g('allowRegistration', '');
   if (ar !== '') SITE.allowRegistration = ar === '1';
 }
-const { send } = require('./api');
+const { send, clientIp } = require('./api');
 
 function readBody(req) {
   return new Promise((resolve) => {
@@ -408,6 +408,10 @@ async function handleAdmin(req, res, url, user, ctx) {
     const row = store.userById(Number(mIp[1]));
     if (!row) return send(res, 404, { error: 'user_not_found' });
     return send(res, 200, { target: publicUser(row), ips: [] });
+  }
+  // تشخيص: العنوان اللي السيرفر شايفه للطلب ده (بيستخدمه الأدمن في الحظر)
+  if (req.method === 'GET' && part === 'client-ip') {
+    return send(res, 200, { ip: clientIp(req), xff: String(req.headers['x-forwarded-for'] || '') });
   }
   if (req.method === 'POST') {
     const body = await readBody(req);
