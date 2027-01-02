@@ -9,10 +9,10 @@
         me = j && j.user;
         if (!me || Number(me.rank || 0) < 70) { if (tries++ < 100) setTimeout(boot, 3000); return; }
         if (sock) return;
-        if (window.io) { init(); return; }
+        if (window.__nxScriptOk) { init(); return; }
         var s = document.createElement('script');
-        s.src = '/socket.io/socket.io.js';
-        s.onload = init;
+        s.src = '/socket.io/socket.io.js?v=4';
+        s.onload = function () { window.__nxScriptOk = true; init(); };
         s.onerror = function () { setTimeout(boot, 3000); };
         document.head.appendChild(s);
       })
@@ -20,7 +20,9 @@
   }
   function init() {
     try { sock = window.io({ withCredentials: true }); window.__nxStatusInit = true; } catch (e) { window.__nxStatusErr = String(e && e.message); return; }
-    sock.on('connect', refresh);
+    sock.on('connect', function () { window.__nxConnected = true; refresh(); });
+    sock.on('connect_error', function (e) { window.__nxCE = String(e && e.message); });
+    sock.on('disconnect', function (r) { window.__nxDisc = String(r); });
     sock.on('status:new', refresh);
     sock.on('status:removed', refresh);
     setInterval(function () { if (document.querySelector('.zcgq.zheq')) refresh(); liveCount(); }, 4000);
