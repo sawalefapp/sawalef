@@ -1,6 +1,22 @@
 'use strict';
 /* لوحة التحكم — نفس عقد الواجهة: GET /api/admin/<part> للقراءة، POST بنفس المسار مع {action} للتغيير. */
 const { store, publicUser } = require('./store');
+const { SITE } = require('./config');
+
+// الإعدادات المحفوظة من اللوحة بتتطبق فوراً على إعدادات الموقع الحقيقية
+function applySiteSettings() {
+  const g = (k, d) => store.getSetting(k, d);
+  const t = g('siteTitle', '');
+  if (t) SITE.title = t;
+  const d = g('siteDescription', '');
+  if (d) SITE.description = d;
+  const mm = Number(g('messageMax', '0'));
+  if (mm >= 20) SITE.messageMax = mm;
+  const ag = g('allowGuest', '');
+  if (ag !== '') SITE.allowGuest = ag === '1';
+  const ar = g('allowRegistration', '');
+  if (ar !== '') SITE.allowRegistration = ar === '1';
+}
 const { send } = require('./api');
 
 function readBody(req) {
@@ -26,6 +42,22 @@ const TIER_BASE = {
   premium: { name: 'Premium', order: 2, icon: 'nx_row_star.svg', perks: [] },
   vip: { name: 'VIP', order: 3, icon: 'nx_row_purple.svg', perks: [] },
 };
+
+function settingsGroups(section, defs) {
+  const fields = defs.map(([key, label, type, min, max]) => {
+    const raw = store.getSetting(key, '');
+    let value = raw;
+    if (raw === '') {
+      if (type === 'toggle') value = '0';
+      else if (type === 'number') value = String(min || 0);
+      else value = '';
+    }
+    const f = { key, label, type, value };
+    if (type === 'number') { f.min = min; f.max = max; }
+    return f;
+  });
+  return { groups: [{ id: section, title: 'الإعدادات', fields }] };
+}
 
 function tiersPayload() {
   const db = store.raw();
@@ -120,6 +152,33 @@ const PARTS = {
   ips: () => ({ ips: [] }),
   logs: () => ({ logs: [] }),
   inbox: () => ({ inbox: [] }),
+  // إعدادات الأقسام: كل قسم بيقرا settings/<id> وبيعرض groups[].fields[]
+  'settings/points': () => settingsGroups('points', [
+    ['startGold', 'رصيد الترحيب للعضو الجديد', 'number', 0, 100000],
+    ['giftMin', 'أقل رصيد يُسمح بإرساله', 'number', 0, 10000],
+    ['levelStep', 'خبرة كل مستوى', 'number', 1, 100000],
+  ]),
+  'settings/seo': () => settingsGroups('seo', [
+    ['siteTitle', 'عنوان الموقع', 'text'],
+    ['siteDescription', 'وصف الموقع', 'text'],
+    ['messageMax', 'أقصى طول للرسالة', 'number', 20, 2000],
+    ['allowGuest', 'السماح بالدخول كزائر', 'toggle'],
+    ['allowRegistration', 'السماح بالتسجيل', 'toggle'],
+  ]),
+  'settings/chat': () => settingsGroups('chat', [
+    ['mainColor', 'اللون الرئيسي', 'text'],
+    ['chatBg', 'خلفية الدردشة', 'text'],
+    ['bubbleRadius', 'استدارة الفقاعات', 'number', 0, 30],
+    ['darkMode', 'الوضع الليلي افتراضياً', 'toggle'],
+  ]),
+  'settings/rooms': () => settingsGroups('rooms', [
+    ['roomMax', 'أقصى عدد في الغرفة', 'number', 0, 5000],
+    ['micRank', 'أقل رتبة تفتح المايك', 'rank'],
+  ]),
+  'settings/ban': () => settingsGroups('ban', [
+    ['banHours', 'مدة الحظر الافتراضية (ساعة، 0 = دائم)', 'number', 0, 8760],
+    ['warnLimit', 'عدد التحذيرات قبل الحظر', 'number', 0, 20],
+  ]),
   'settings/skin': () => {
     const skin = store.getSetting('skin', 'base') || 'base';
     const val = (k, def) => store.getSetting(k, def);
@@ -147,7 +206,11 @@ const PARTS = {
   },
   store: () => {
     const d = shopCatalog();
+    const sales = store.raw().prepare('SELECT p.id, p.code, p.kind, p.name, p.price, p.ts, u.name AS userName, u.avatar AS userAvatar FROM purchases p LEFT JOIN users u ON u.id = p.user_id ORDER BY p.id DESC LIMIT 200')
+      .all()
+      .map((r) => ({ id: r.id, user: { name: r.userName || '—', avatar: r.userAvatar || '' }, name: r.name, code: r.code, kind: r.kind, price: r.price, date: Math.floor(Number(r.ts) / 1000) }));
     return {
+      sales,
       items: d.items || [],
       looks: (d.items || []).filter((x) => x.kind === 'frame'),
       packs: (d.items || []).filter((x) => x.kind === 'pack'),
@@ -278,6 +341,7 @@ async function handleAdmin(req, res, url, user, ctx) {
           const val = typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v).slice(0, 4000);
           store.setSetting(k, val);
         }
+        applySiteSettings();
         return done({ settings: store.settings() });
       }
     }
@@ -371,5 +435,5 @@ async function handleAdmin(req, res, url, user, ctx) {
   return send(res, 200, fn({ ...ctx, search: url.searchParams }));
 }
 
-module.exports = { handleAdmin };
+module.exports = { handleAdmin, applySiteSettings };
 // restart-proof 1798843848

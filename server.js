@@ -8,7 +8,7 @@ const { handleApi, currentUser, send } = require('./src/api');
 const { store, publicUser, snapshot, restore, isEmpty, takeDirty } = require('./src/store');
 const d1 = require('./src/d1');
 const { attach } = require('./src/rt');
-const { handleAdmin } = require('./src/admin');
+const { handleAdmin, applySiteSettings } = require('./src/admin');
 const { SITE } = require('./src/config');
 
 // معلومات النسخة اللي اللينك شغال عليها — بتتكتب وقت البناء في build-info.json
@@ -171,6 +171,7 @@ async function bootPersistence() {
   } else {
     console.log('persistence: local data present — not restoring');
   }
+  try { applySiteSettings(); } catch { /* */ }
   setInterval(async () => {
     if (!takeDirty()) return;
     try {
