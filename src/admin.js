@@ -150,7 +150,12 @@ const PARTS = {
   }),
   muted: () => ({ muted: [] }),
   ips: () => ({ ips: [] }),
-  logs: () => ({ logs: [] }),
+  logs: () => {
+    const rows = store.raw().prepare("SELECT * FROM settings WHERE key LIKE 'log_%' ORDER BY rowid DESC LIMIT 200").all()
+      .map((r) => { try { return JSON.parse(r.value); } catch { return null; } })
+      .filter(Boolean);
+    return { rows, logs: rows, page: 0 };
+  },
   inbox: () => ({ inbox: [] }),
   // إعدادات الأقسام: كل قسم بيقرا settings/<id> وبيعرض groups[].fields[]
   'settings/points': () => settingsGroups('points', [
@@ -174,6 +179,23 @@ const PARTS = {
   'settings/rooms': () => settingsGroups('rooms', [
     ['roomMax', 'أقصى عدد في الغرفة', 'number', 0, 5000],
     ['micRank', 'أقل رتبة تفتح المايك', 'rank'],
+  ]),
+  'settings/staffPerms': () => settingsGroups('staffPerms', [
+    ['p_ban', 'الحظر', 'rank'],
+    ['p_mute', 'الكتم', 'rank'],
+    ['p_kick', 'الطرد', 'rank'],
+    ['p_clear', 'مسح الرسائل', 'rank'],
+    ['p_gold', 'إرسال رصيد', 'rank'],
+    ['p_rooms', 'إدارة الغرف', 'rank'],
+    ['p_words', 'فلتر الكلمات', 'rank'],
+    ['p_announce', 'الإعلانات', 'rank'],
+  ]),
+  'settings/memberPerms': () => settingsGroups('memberPerms', [
+    ['m_pm', 'الرسائل الخاصة', 'rank'],
+    ['m_upload', 'رفع الملفات', 'rank'],
+    ['m_mic', 'المايك', 'rank'],
+    ['m_cast', 'البث', 'rank'],
+    ['m_color', 'ألوان الاسم', 'rank'],
   ]),
   'settings/ban': () => settingsGroups('ban', [
     ['banHours', 'مدة الحظر الافتراضية (ساعة، 0 = دائم)', 'number', 0, 8760],
@@ -244,9 +266,9 @@ const PARTS = {
     const members = rows.map((r) => ({ ...publicUser(r), grants: [] }));
     return { staff: members, members };
   },
-  fakes: () => ({ fakes: [], rooms: store.rooms(), total: 0 }),
+  fakes: () => ({ fakes: [], list: [], rooms: store.rooms(), total: 0 }),
   words: () => ({ words: [] }),
-  live: () => ({ live: [] }),
+  live: () => ({ live: [], casts: [], speakers: [], streams: [] }),
   // طلبات التوثيق — الواجهة بتقرا fee/months/pending.length
   verify: () => ({ pending: [], verified: [], members: [], fee: 0, months: [] }),
   fortban: () => ({ bans: [], links: [], attempts: [] }),
