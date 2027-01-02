@@ -42,7 +42,7 @@
         var A = { users: 'members', 'members/all': 'members', skins: 'look/skins', looks: 'look/skins',
           monitor: 'live', server: 'logs', ips: 'ban/ips', muted: 'ban/muted', banned: 'ban/banned', ban: 'ban/banned',
           filters: 'words/word', words: 'words/word', settings: 'points', 'settings/general': 'points',
-          'settings/points': 'points', 'settings/words': 'words/word', 'settings/filters': 'words/word', roomOptions: 'rooms/options', speaker: 'perms/speaker', hidden: 'perms/hidden', email: 'words/email', fortset: 'ban/fortset', giftOptions: 'gifts', 'settings/roomOptions': 'rooms/options', 'settings/speaker': 'perms/speaker', 'settings/hidden': 'perms/hidden', 'settings/email': 'words/email', 'settings/fortset': 'ban/fortset', };
+          'settings/points': 'points', 'settings/words': 'words/word', 'settings/filters': 'words/word', roomoptions: 'rooms/options', roomOptions: 'rooms/options', speaker: 'perms/speaker', hidden: 'perms/hidden', email: 'words/email', fortset: 'ban/fortset', giftoptions: 'gifts', giftOptions: 'gifts', 'settings/roomOptions': 'rooms/options', 'settings/speaker': 'perms/speaker', 'settings/hidden': 'perms/hidden', 'settings/email': 'words/email', 'settings/fortset': 'ban/fortset', };
         function fix() {
           var h = (location.hash || '').slice(1); if (!h) return;
           var k = h.toLowerCase(), to = A[k];
@@ -72,6 +72,6 @@
       </main>
     </div>
     <script src="/suwalef-ui.js" defer></script>
-    <script src="/suwalef-admin.js?v=4" defer></script>
+    <script src="/suwalef-admin.js?v=5" defer></script>
   </body>
 </html>
