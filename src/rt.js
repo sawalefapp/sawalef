@@ -175,6 +175,10 @@ function attach(io, ctx) {
       const peer = store.userById(Number(peerId));
       if (!peer) return fail(cb, 'user_not_found');
       const messages = store.pmThread(u.id, peer.id, Number(before) || 0, 60);
+      // فتح المحادثة بيمسح عدّادها
+      store.pmMarkRead(u.id, peer.id);
+      if (ctx.sendCounts) ctx.sendCounts(u.id);
+      emitToUser(peer.id, 'pm:read', { peerId: u.id });
       reply(cb, { peer: publicUser(peer), messages, canSend: !pmCanSend(u, peer), min: 0 });
     });
     socket.on('pm:send', ({ peerId, text, upload } = {}, cb) => {
