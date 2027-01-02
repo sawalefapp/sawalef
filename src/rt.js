@@ -15,6 +15,10 @@ function rtcIceServers() {
 }
 
 function attach(io, ctx) {
+  ctx.io = io;
+  if (!ctx.announces) {
+    try { const v = JSON.parse(store.getSetting('announcements', '[]')); ctx.announces = Array.isArray(v) ? v : []; } catch { ctx.announces = []; }
+  }
   const presence = new Map(); // roomId -> Map(socketId -> userId)
   const byUser = new Map();   // userId -> Set(socket)
 

@@ -337,7 +337,10 @@ const PARTS = {
   // طلبات التوثيق — الواجهة بتقرا fee/months/pending.length
   verify: () => ({ pending: [], verified: [], members: [], fee: 0, months: [] }),
   fortban: () => ({ bans: [], links: [], attempts: [] }),
-  announcements: () => ({ items: [] }),
+  announcements: (ctx) => {
+    const list = ctx.announces || (ctx.announces = []);
+    return { items: list.slice().reverse().map((x) => ({ ...x, from: x.from || { name: x.fromName || 'الإدارة' } })) };
+  },
   'auto-messages': () => ({ items: [], messages: [] }),
   filters: () => {
     const raw = (k) => {
@@ -419,6 +422,26 @@ async function handleAdmin(req, res, url, user, ctx) {
     const action = String(body.action || '');
     const done = (extra) => send(res, 200, { ok: true, part, action, ...extra });
 
+    // الإعلانات: إرسال للجميع + حذف — الواجهة بتبعت {text} أو {remove:id}
+    if (part === 'announcements') {
+      const list = ctx.announces || (ctx.announces = []);
+      if (body.remove !== undefined || body.id !== undefined && body.text === undefined) {
+        const id = Number(body.remove ?? body.id ?? 0);
+        const at = list.findIndex((x) => Number(x.id) === id);
+        if (at >= 0) list.splice(at, 1);
+        store.setSetting('announcements', JSON.stringify(list.slice(0, 50)));
+        if (ctx.io) ctx.io.emit('announce:removed', { id });
+        return done({ id });
+      }
+      const text = String(body.text || '').trim().slice(0, Number(require('./config').SITE.announceMax || 300));
+      if (!text) return send(res, 400, { error: 'empty' });
+      const item = { id: Date.now(), text, date: Math.floor(Date.now() / 1000), from: { name: (user && user.name) || 'الإدارة' } };
+      list.unshift(item);
+      list.length = Math.min(list.length, 50);
+      store.setSetting('announcements', JSON.stringify(list));
+      if (ctx.io) ctx.io.emit('announce:new', item);
+      return done({ item });
+    }
     // فلتر الكلمات وحظر العناوين — نفس أفعال اللوحة
     if (part === 'filters') {
       const TYPES = ['word', 'spam', 'username', 'email'];

@@ -51,4 +51,8 @@ const PAGES = {
   contact: { title: 'تواصل معنا', body: 'اكتب لنا من النموذج هنا وهنرد عليك في أقرب وقت.' },
 };
 
+// نصوص اللوحة بتقرا الأرقام دي مباشرة
+SITE.announceHours = 24;
+SITE.announceMax = 300;
+
 module.exports = { SITE, ROOMS, PAGES };
