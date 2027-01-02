@@ -90,6 +90,7 @@ const ctx = {
     return { base: '/media/emoticon/', files };
   },
   admin(req, res, url, user) {
+    ctx.host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
     return handleAdmin(req, res, url, user, ctx);
   },
   upload(req, res) {

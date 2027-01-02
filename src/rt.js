@@ -828,6 +828,18 @@ function attach(io, ctx) {
     });
 
     socket.on('disconnect', () => {
+      // اللي بيقفل الصفحة بينزل من المايك وبيتوقف بثه
+      const goneId = socket.data.userId;
+      if (goneId) {
+        for (const [rid, m] of seatsByRoom) {
+          let hit = false;
+          for (const [seat, rec] of [...m]) if (rec.id === goneId) { m.delete(seat); hit = true; }
+          if (hit) broadcastSpeakers(rid);
+        }
+        for (const [rid, m] of casts) {
+          if (m && m.delete(goneId)) { broadcastCast(rid); io.to('room:' + rid).emit('cast:ended', { roomId: rid, userId: goneId, reason: 'left' }); }
+        }
+      }
       for (const id of socket.data.rooms) {
         const p = presence.get(id);
         if (p) { p.delete(socket.id); if (!p.size) presence.delete(id); }

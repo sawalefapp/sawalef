@@ -374,19 +374,27 @@ const PARTS = {
     const ips = raw('ips').map((b) => ({ id: String(b && b.ip || b), ip: String(b && b.ip || b), name: String(b && b.name || '') }));
     return { words, ips, word: raw('word'), spam: raw('spam'), username: raw('username'), email: raw('email'), filters: [], items: [] };
   },
-  licence: () => ({
-    licence: null,
-    version: '2.0.0',
-    title: 'نسخة سوالف — مرخّصة لصاحبها',
-    customer: 'سوالف',
-    domain: '',
-    expires: 0,
-    code: '',
-    install: '',
-    checked: 0,
-    items: [],
-    logs: [],
-  }),
+  // معلومات الترخيص — بيانات حقيقية عن النسخة اللي شغالة، مش أرقام مزوّرة
+  licence: (ctx) => {
+    let version = '2.0.0';
+    try { version = require('../package.json').version || version; } catch { /* */ }
+    let install = '';
+    try { install = require('node:crypto').createHash('sha1').update(String(store.counts().users) + '|' + String(process.env.RENDER_SERVICE_ID || 'local')).digest('hex').slice(0, 16); } catch { /* */ }
+    return {
+      licence: { name: 'سوالف', version },
+      version,
+      title: 'تعمل — تشغيل ذاتي بدون مفتاح ترخيص خارجي',
+      state: 'active',
+      customer: '',
+      domain: String((ctx && ctx.host) || ''),
+      expires: 0,
+      code: '',
+      install,
+      checked: Math.floor(Date.now() / 1000),
+      items: [],
+      logs: [],
+    };
+  },
   pages: () => ({ pages: [], items: [] }),
   radio: () => ({ streams: [], stations: [], items: [] }),
   stories: () => ({ stories: [], items: [] }),
