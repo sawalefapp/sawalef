@@ -8,6 +8,16 @@
     <meta name="theme-color" content="#e07430" />
     <link rel="icon" type="image/svg+xml" href="/sawalef-mark.svg" />
     <script>
+      // مراسل أخطاء مؤقت: يسجّل أي خطأ في الواجهة عشان نعرف سبب الصفحة البيضا
+      (function () {
+        function rep(kind, msg, stack) {
+          try {
+            fetch('/api/debug-log', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: kind, msg: String(msg || '').slice(0, 300), stack: String(stack || '').slice(0, 600), at: location.pathname + location.hash }) });
+          } catch (e) { /* */ }
+        }
+        window.addEventListener('error', function (e) { rep('error', e.message, e.error && e.error.stack); });
+        window.addEventListener('unhandledrejection', function (e) { rep('reject', e.reason && (e.reason.message || e.reason), e.reason && e.reason.stack); });
+      })();
       // إصدار الشات المختار بيتخزن مع العضو؛ الكوكي بيسبق الواجهة عشان النافذة ماتطلعش تاني
       (function () {
         try {

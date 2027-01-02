@@ -137,6 +137,22 @@ async function handleApi(req, res, url, ctx) {
     return send(res, 200, { user: publicUser(u) }, setCookie(t, u.chat_ver || ''));
   }
 
+  if (p === '/api/debug-log' && method === 'POST') {
+    try {
+      const body = await readJson(req);
+      const prev = JSON.parse(store.getSetting('debug_log', '[]') || '[]');
+      prev.unshift({ at: String(body.at || '').slice(0, 120), kind: String(body.kind || ''), msg: String(body.msg || '').slice(0, 300), stack: String(body.stack || '').slice(0, 600), ts: Date.now() });
+      store.setSetting('debug_log', JSON.stringify(prev.slice(0, 30)));
+    } catch { /* */ }
+    return send(res, 200, { ok: true });
+  }
+
+  if (p === '/api/debug-log' && method === 'GET') {
+    const u = currentUser(req);
+    if (!u || Number(u.rank || 0) < 70) return send(res, 403, { error: 'no_permission' });
+    return send(res, 200, { logs: JSON.parse(store.getSetting('debug_log', '[]') || '[]') });
+  }
+
   if (p === '/api/me/ver' && method === 'POST') {
     const u = currentUser(req);
     if (!u) return send(res, 401, { error: 'unauthorized' });
