@@ -12,25 +12,15 @@
   }
   function relabel() {
     if (!names.size) return;
-    document.querySelectorAll('.z6oq label').forEach(function (lab) {
-      var input = lab.querySelector('input');
-      var txt = '';
-      for (var i = 0; i < lab.childNodes.length; i++) {
-        var n = lab.childNodes[i];
-        if (n.nodeType === 3 && n.nodeValue.trim()) { txt = n.nodeValue.trim(); }
-      }
-      if (!txt) return;
-      var ar = names.get(txt);
-      if (!ar || ar === txt) return;
-      for (var i = 0; i < lab.childNodes.length; i++) {
-        var n = lab.childNodes[i];
-        if (n.nodeType === 3 && n.nodeValue.trim() === txt) { n.nodeValue = ar; return; }
-      }
+    document.querySelectorAll('.z6oq .z6nq span').forEach(function (sp) {
+      var code = (sp.textContent || '').trim();
+      var ar = names.get(code);
+      if (ar && ar !== code) sp.textContent = ar;
     });
   }
   window.addEventListener('load', function () {
     load();
-    setTimeout(relabel, 1500);
-    setInterval(relabel, 1200);
+    setTimeout(relabel, 1200);
+    setInterval(relabel, 1000);
   });
 })();
