@@ -8,6 +8,16 @@
     <meta name="theme-color" content="#e07430" />
     <link rel="icon" type="image/svg+xml" href="/sawalef-mark.svg" />
     <script>
+      // فتح صفحة لوحة بعمق (admin#members) كان بيطلع صفحة فاضية: بنفصل الهاش
+      // قبل تشغيل التطبيق ونرجّعه بعد التحميل عشان اللوحة تفتح على قسمها الصح
+      (function () {
+        if (!/^\/admin/.test(location.pathname) || !location.hash) return;
+        var h = location.hash;
+        try { history.replaceState(null, '', location.pathname); } catch (e) { /* */ }
+        window.addEventListener('load', function () {
+          setTimeout(function () { location.hash = h; }, 500);
+        });
+      })();
       // مراسل أخطاء مؤقت: يسجّل أي خطأ في الواجهة عشان نعرف سبب الصفحة البيضا
       (function () {
         function rep(kind, msg, stack) {
