@@ -727,6 +727,43 @@ function attach(io, ctx) {
       return list;
     };
     const broadcastCast = (roomId) => io.to('room:' + roomId).emit('cast:state', { roomId, casts: castState(roomId) });
+    // سطح مشترك مع لوحة الإدارة: «المايك والبث الآن» بيقرا من هنا ويقدر ينزّل/يوقف
+    ctx.adminLive = {
+      snapshot: () => {
+        const out = { casts: [], speakers: [] };
+        for (const [roomId, m] of seatsByRoom) {
+          const room = store.roomById(roomId) || {};
+          for (const [seat, rec] of m) {
+            const u = store.userById(rec.id);
+            if (!u) continue;
+            out.speakers.push({ roomId, room: room.name || '', seat: Number(seat), muted: !!rec.muted, user: publicUser(u) });
+          }
+        }
+        for (const [roomId, m] of casts) {
+          const room = store.roomById(roomId) || {};
+          for (const [uid, rec] of m) {
+            const u = store.userById(uid);
+            if (!u) continue;
+            out.casts.push({ roomId, room: room.name || '', video: !!rec.video, startedAt: rec.startedAt, viewers: roomUsers(roomId).length, user: publicUser(u) });
+          }
+        }
+        return out;
+      },
+      stopCast: (roomId, userId) => {
+        const m = casts.get(roomId);
+        if (m) m.delete(userId);
+        broadcastCast(roomId);
+        io.to('room:' + roomId).emit('cast:ended', { roomId, userId, reason: 'stopped' });
+        return true;
+      },
+      dropSeat: (roomId, userId) => {
+        const m = seatsByRoom.get(roomId);
+        if (m) for (const [seat, rec] of [...m]) if (rec.id === userId) m.delete(seat);
+        broadcastSpeakers(roomId);
+        for (const sk of (ctx.socketsFor ? ctx.socketsFor(userId) : [])) sk.emit('voice:speakers', speakersPayload(roomId));
+        return true;
+      },
+    };
     socket.on('cast:stop', ({ roomId, userId } = {}, cb) => {
       const u = me();
       const rid = Number(roomId) || 0;

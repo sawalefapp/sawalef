@@ -351,7 +351,10 @@ const PARTS = {
   },
   fakes: () => ({ fakes: [], list: [], rooms: store.rooms(), total: 0 }),
   words: () => ({ words: [] }),
-  live: () => ({ live: [], casts: [], speakers: [], streams: [] }),
+  live: (ctx) => {
+    const snap = (ctx && ctx.adminLive && ctx.adminLive.snapshot()) || { casts: [], speakers: [] };
+    return { casts: snap.casts, speakers: snap.speakers, live: [...snap.casts, ...snap.speakers], streams: [] };
+  },
   // طلبات التوثيق — الواجهة بتقرا fee/months/pending.length
   verify: () => ({ pending: [], verified: [], members: [], fee: 0, months: [] }),
   fortban: () => ({ bans: [], links: [], attempts: [] }),
@@ -443,6 +446,19 @@ async function handleAdmin(req, res, url, user, ctx) {
       return send(res, 200, { ok: true, part, action, ...extra });
     };
 
+    // المايك والبث الآن: إنزال عن المايك / إيقاف البث
+    if (part === 'live/stop') {
+      const kind = String(body.kind || 'mic');
+      const roomId = Number(body.roomId || 0);
+      const userId = Number(body.userId || 0);
+      if (!roomId || !userId) return send(res, 400, { error: 'bad_target' });
+      if (kind === 'cast') {
+        if (ctx.adminLive) ctx.adminLive.stopCast(roomId, userId);
+        return done({ stopped: 'cast', roomId, userId });
+      }
+      if (ctx.adminLive) ctx.adminLive.dropSeat(roomId, userId);
+      return done({ stopped: 'mic', roomId, userId });
+    }
     // الإعلانات: إرسال للجميع + حذف — الواجهة بتبعت {text} أو {remove:id}
     if (part === 'announcements') {
       const list = ctx.announces || (ctx.announces = []);
