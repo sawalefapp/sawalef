@@ -35,6 +35,23 @@
     <meta property="og:title" content="سوالف" />
     <meta property="og:description" content="سوالف — دردشة عربية كتابية وصوتية، بغرف ورسائل خاصة وهدايا وعضويات." />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" />
+    <script>
+      /* روابط قصيرة/قديمة للوحة → معرّفات الصفحات الحقيقية (#صفحة/تبويب) — قبل تحميل التطبيق */
+      (function () {
+        if (!/^\/admin/.test(location.pathname || '')) return;
+        var A = { users: 'members', 'members/all': 'members', skins: 'look/skins', looks: 'look/skins',
+          monitor: 'live', server: 'logs', ips: 'ban/ips', muted: 'ban/muted', banned: 'ban/banned', ban: 'ban/banned',
+          filters: 'words/word', words: 'words/word', settings: 'points', 'settings/general': 'points',
+          'settings/points': 'points', 'settings/words': 'words/word', 'settings/filters': 'words/word' };
+        function fix() {
+          var h = (location.hash || '').slice(1); if (!h) return;
+          var k = h.toLowerCase(), to = A[k];
+          if (!to && /^settings\//.test(k)) to = A['settings/' + k.split('/')[1]] || 'points';
+          if (to && to !== h) location.replace(location.pathname + location.search + '#' + to);
+        }
+        fix();
+      })();
+    </script>
     <script type="module" crossorigin src="/assets/codely-DtK2D-GL.js"></script>
     <link rel="modulepreload" crossorigin href="/assets/codely-BdYFgsEK.js">
     <link rel="stylesheet" crossorigin href="/assets/codely-D1IRwAxe.css">

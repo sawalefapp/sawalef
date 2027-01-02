@@ -201,6 +201,63 @@ const PARTS = {
     ['banHours', 'مدة الحظر الافتراضية (ساعة، 0 = دائم)', 'number', 0, 8760],
     ['warnLimit', 'عدد التحذيرات قبل الحظر', 'number', 0, 20],
   ]),
+  'settings/maint': () => settingsGroups('maint', [
+    ['maintOn', 'إغلاق الموقع مؤقتاً', 'toggle'],
+    ['maintText', 'رسالة الصيانة', 'text'],
+    ['maintMinutes', 'مدة الصيانة (دقيقة، 0 = مفتوح)', 'number', 0, 10080],
+  ]),
+  'settings/entry': () => settingsGroups('entry', [
+    ['allowRegistration', 'السماح بالتسجيل', 'toggle'],
+    ['allowGuest', 'السماح بالدخول كزائر', 'toggle'],
+    ['nameMax', 'أقصى طول للاسم', 'number', 3, 40],
+    ['minAge', 'أقل عمر مسموح', 'number', 0, 99],
+  ]),
+  'settings/fortban': () => settingsGroups('fortban', [
+    ['fortOn', 'تشغيل الحظر النهائي', 'toggle'],
+    ['fortHours', 'مدة الحظر النهائي (ساعة، 0 = دائم)', 'number', 0, 8760],
+  ]),
+  'settings/giftOptions': () => settingsGroups('giftOptions', [
+    ['giftDaily', 'حد الهدايا اليومي لكل عضو', 'number', 0, 100000],
+    ['giftGuest', 'السماح للزوار بإرسال هدايا', 'toggle'],
+  ]),
+  'settings/hidden': () => settingsGroups('hidden', [
+    ['hiddenRank', 'أقل رتبة للدخول المخفي', 'rank'],
+  ]),
+  'settings/join': () => settingsGroups('join', [
+    ['joinAuto', 'قبول طلبات الانضمام تلقائياً', 'toggle'],
+    ['joinText', 'رسالة الترحيب بالعضو الجديد', 'text'],
+  ]),
+  'settings/look': () => settingsGroups('look', [
+    ['lookDefault', 'المظهر الافتراضي', 'text'],
+    ['lookColors', 'السماح للعضو بتغيير الألوان', 'toggle'],
+  ]),
+  'settings/roomOptions': () => settingsGroups('roomOptions', [
+    ['stayInRoom', 'البقاء في الغرفة عند إغلاق الصفحة', 'toggle'],
+    ['roomEnterText', 'رسالة دخول الغرفة', 'text'],
+  ]),
+  'settings/speaker': () => settingsGroups('speaker', [
+    ['speakerRank', 'أقل رتبة تفتح المايك', 'rank'],
+    ['speakerMinutes', 'مدة المايك (دقيقة)', 'number', 1, 240],
+  ]),
+  'settings/stories': () => settingsGroups('stories', [
+    ['storiesOn', 'تشغيل القصص', 'toggle'],
+    ['storiesDays', 'مدة بقاء القصة (يوم)', 'number', 1, 30],
+  ]),
+  'settings/tent': () => settingsGroups('tent', [
+    ['tentOn', 'تشغيل الخيمة', 'toggle'],
+    ['tentText', 'نص الخيمة', 'text'],
+  ]),
+  'settings/wall': () => settingsGroups('wall', [
+    ['wallOn', 'تشغيل الحائط والأخبار', 'toggle'],
+    ['wallMax', 'أقصى عدد منشورات في الصفحة', 'number', 1, 100],
+  ]),
+  'settings/writing': () => settingsGroups('writing', [
+    ['writingOn', 'تشغيل صفحة الكتابة', 'toggle'],
+    ['writingText', 'نص صفحة الكتابة', 'text'],
+  ]),
+  'settings/email': () => settingsGroups('email', [
+    ['emailDomains', 'نطاقات البريد المسموحة (مفصولة بفاصلة)', 'text'],
+  ]),
   'settings/skin': () => {
     const skin = store.getSetting('skin', 'base') || 'base';
     const val = (k, def) => store.getSetting(k, def);
