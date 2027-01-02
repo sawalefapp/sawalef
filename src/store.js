@@ -733,7 +733,8 @@ const store = {
 
   // ---------- الحالات ----------
   statusAll() {
-    return db.prepare('SELECT * FROM statuses WHERE ts > ? ORDER BY id DESC LIMIT 300').all(Date.now() - 24 * 3600 * 1000);
+    const rows = db.prepare('SELECT * FROM statuses WHERE ts > ? ORDER BY id DESC LIMIT 300').all(Date.now() - 24 * 3600 * 1000);
+    return rows.map((r) => this.statusView(r));
   },
   statusView(row) {
     const viewers = db.prepare('SELECT user_id FROM status_views WHERE status_id = ?').all(row.id).map((x) => x.user_id);
