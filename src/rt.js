@@ -22,10 +22,18 @@ function attach(io, ctx) {
   const presence = new Map(); // roomId -> Map(socketId -> userId)
   const byUser = new Map();   // userId -> Set(socket)
 
+  // ترتيب قائمة الأعضاء ثابت ومش معتمد على مين دخل الأول:
+  // الرتبة الأعلى الأول، وبعدها الموثّق، وبعدها الاسم أبجدياً، وأخيراً رقم العضو
+  function orderMembers(list) {
+    return list.sort((a, b) => (Number(b.rank) || 0) - (Number(a.rank) || 0)
+      || (b.verified ? 1 : 0) - (a.verified ? 1 : 0)
+      || String(a.name || '').localeCompare(String(b.name || ''), 'ar')
+      || (Number(a.id) || 0) - (Number(b.id) || 0));
+  }
   function roomUsers(roomId) {
     const ids = new Set();
     for (const uid of (presence.get(roomId) || new Map()).values()) ids.add(uid);
-    return [...ids].map((id) => publicUser(store.userById(id))).filter(Boolean);
+    return orderMembers([...ids].map((id) => publicUser(store.userById(id))).filter(Boolean));
   }
   function broadcastRoomUsers(roomId) {
     io.to('room:' + roomId).emit('room:users', { roomId, users: roomUsers(roomId) });
