@@ -35,6 +35,20 @@ CREATE TABLE IF NOT EXISTS users (
 );
 CREATE INDEX IF NOT EXISTS idx_users_name ON users (name_lower);
 
+CREATE TABLE IF NOT EXISTS wall_posts (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, text TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'post', ts INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS wall_comments (
+  id INTEGER PRIMARY KEY, post_id INTEGER NOT NULL, user_id INTEGER NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS wall_likes (post_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (post_id, user_id));
+CREATE TABLE IF NOT EXISTS statuses (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, text TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '', color TEXT NOT NULL DEFAULT '', ts INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS status_views (status_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (status_id, user_id));
+CREATE INDEX IF NOT EXISTS idx_wall_comments ON wall_comments (post_id);
+CREATE INDEX IF NOT EXISTS idx_status_views ON status_views (status_id);
+
 CREATE TABLE IF NOT EXISTS purchases (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id   INTEGER NOT NULL,
@@ -655,6 +669,74 @@ const store = {
       .map((n) => ({ id: n.id, kind: n.kind, text: n.text, ts: n.ts, seen: !!n.seen }));
   },
 
+  // ---------- الحائط ----------
+  wallList({ source = 'post', friendIds = null, before = 0, limit = 30 } = {}) {
+    let sql = 'SELECT * FROM wall_posts';
+    const args = [];
+    const where = [];
+    if (source === 'news') where.push("source = 'news'");
+    if (friendIds) { where.push('(user_id IN (' + friendIds.map(() => '?').join(',') + '))'); args.push(...friendIds); }
+    if (before) { where.push('id < ?'); args.push(Number(before)); }
+    if (where.length) sql += ' WHERE ' + where.join(' AND ');
+    sql += ' ORDER BY id DESC LIMIT ?';
+    args.push(Math.max(1, Math.min(100, Number(limit) || 30)));
+    const rows = db.prepare(sql).all(...args);
+    return rows.map((r) => this.wallPost(r));
+  },
+  wallPost(row) {
+    const comments = db.prepare('SELECT * FROM wall_comments WHERE post_id = ? ORDER BY id').all(row.id);
+    const likes = db.prepare('SELECT user_id FROM wall_likes WHERE post_id = ?').all(row.id).map((x) => x.user_id);
+    return { id: row.id, user_id: row.user_id, text: row.text, source: row.source, ts: row.ts, comments, likes };
+  },
+  wallAdd(userId, text, source = 'post') {
+    touchDirty();
+    const id = Date.now();
+    db.prepare('INSERT INTO wall_posts (id,user_id,text,source,ts) VALUES (?,?,?,?,?)').run(id, userId, String(text).slice(0, 2000), source === 'news' ? 'news' : 'post', Date.now());
+    return this.wallPost(db.prepare('SELECT * FROM wall_posts WHERE id = ?').get(id));
+  },
+  wallGet(id) { const r = db.prepare('SELECT * FROM wall_posts WHERE id = ?').get(Number(id)); return r ? this.wallPost(r) : null; },
+  wallDelete(id) { touchDirty(); db.prepare('DELETE FROM wall_posts WHERE id = ?').run(Number(id)); db.prepare('DELETE FROM wall_comments WHERE post_id = ?').run(Number(id)); db.prepare('DELETE FROM wall_likes WHERE post_id = ?').run(Number(id)); },
+  wallComment(postId, userId, text) {
+    touchDirty();
+    const id = Date.now();
+    db.prepare('INSERT INTO wall_comments (id,post_id,user_id,text,ts) VALUES (?,?,?,?,?)').run(id, Number(postId), userId, String(text).slice(0, 500), Date.now());
+    return db.prepare('SELECT * FROM wall_comments WHERE id = ?').get(id);
+  },
+  wallUncomment(postId, commentId) {
+    touchDirty();
+    const c = db.prepare('SELECT * FROM wall_comments WHERE id = ? AND post_id = ?').get(Number(commentId), Number(postId));
+    if (!c) return null;
+    db.prepare('DELETE FROM wall_comments WHERE id = ?').run(Number(commentId));
+    return c;
+  },
+  wallLike(postId, userId, on) {
+    touchDirty();
+    const has = !!db.prepare('SELECT 1 AS x FROM wall_likes WHERE post_id = ? AND user_id = ?').get(Number(postId), userId);
+    const like = on === undefined ? !has : !!on;
+    if (like && !has) db.prepare('INSERT OR IGNORE INTO wall_likes (post_id,user_id) VALUES (?,?)').run(Number(postId), userId);
+    if (!like && has) db.prepare('DELETE FROM wall_likes WHERE post_id = ? AND user_id = ?').run(Number(postId), userId);
+    const n = db.prepare('SELECT COUNT(*) AS n FROM wall_likes WHERE post_id = ?').get(Number(postId)).n;
+    return { on: like, likes: n };
+  },
+
+  // ---------- الحالات ----------
+  statusAll() {
+    return db.prepare('SELECT * FROM statuses WHERE ts > ? ORDER BY id DESC LIMIT 300').all(Date.now() - 24 * 3600 * 1000);
+  },
+  statusView(row) {
+    const viewers = db.prepare('SELECT user_id FROM status_views WHERE status_id = ?').all(row.id).map((x) => x.user_id);
+    return { id: row.id, user_id: row.user_id, text: row.text, image: row.image, color: row.color, ts: row.ts, viewers };
+  },
+  statusGet(id) { const r = db.prepare('SELECT * FROM statuses WHERE id = ?').get(Number(id)); return r ? this.statusView(r) : null; },
+  statusAdd(userId, { text = '', image = '', color = '' } = {}) {
+    touchDirty();
+    const id = Date.now();
+    db.prepare('INSERT INTO statuses (id,user_id,text,image,color,ts) VALUES (?,?,?,?,?,?)').run(id, userId, String(text).slice(0, 300), String(image || ''), String(color || ''), Date.now());
+    return this.statusGet(id);
+  },
+  statusDelete(id) { touchDirty(); db.prepare('DELETE FROM statuses WHERE id = ?').run(Number(id)); db.prepare('DELETE FROM status_views WHERE status_id = ?').run(Number(id)); },
+  statusSeen(statusId, userId) { touchDirty(); db.prepare('INSERT OR IGNORE INTO status_views (status_id,user_id) VALUES (?,?)').run(Number(statusId), userId); },
+
   raw() { return db; },
 
   counts() {
@@ -681,7 +763,12 @@ function snapshot() {
   const friends = db.prepare('SELECT * FROM friends').all();
   const ignores = db.prepare('SELECT * FROM ignores').all();
   const purchases = db.prepare('SELECT * FROM purchases ORDER BY id DESC LIMIT 5000').all().reverse();
-  return { v: 1, at: Date.now(), users, rooms, messages, notifications, pm, sessions, settings, friends, ignores, purchases };
+  const wallPosts = db.prepare('SELECT * FROM wall_posts ORDER BY id DESC LIMIT 1000').all().reverse();
+  const wallComments = db.prepare('SELECT * FROM wall_comments ORDER BY id DESC LIMIT 3000').all().reverse();
+  const wallLikes = db.prepare('SELECT * FROM wall_likes').all();
+  const statuses = db.prepare('SELECT * FROM statuses ORDER BY id DESC LIMIT 1000').all().reverse();
+  const statusViews = db.prepare('SELECT * FROM status_views').all();
+  return { v: 1, at: Date.now(), users, rooms, messages, notifications, pm, sessions, settings, friends, ignores, purchases, wallPosts, wallComments, wallLikes, statuses, statusViews };
 }
 
 function isEmpty() {
@@ -703,6 +790,11 @@ function restore(snap) {
   const insPm = db.prepare(`INSERT OR REPLACE INTO pm_messages (id,from_id,to_id,text,media,ts,read_at,del_from,del_to) VALUES (?,?,?,?,?,?,?,?,?)`);
   const insNotif = db.prepare(`INSERT OR REPLACE INTO notifications (id,user_id,kind,text,ts,seen) VALUES (?,?,?,?,?,?)`);
   const insSess = db.prepare(`INSERT OR REPLACE INTO sessions (token,user_id,device,created_at,expires_at) VALUES (?,?,?,?,?)`);
+  const insWall = db.prepare('INSERT OR REPLACE INTO wall_posts (id,user_id,text,source,ts) VALUES (?,?,?,?,?)');
+  const insWallC = db.prepare('INSERT OR REPLACE INTO wall_comments (id,post_id,user_id,text,ts) VALUES (?,?,?,?,?)');
+  const insWallL = db.prepare('INSERT OR REPLACE INTO wall_likes (post_id,user_id) VALUES (?,?)');
+  const insStatus = db.prepare('INSERT OR REPLACE INTO statuses (id,user_id,text,image,color,ts) VALUES (?,?,?,?,?,?)');
+  const insStatusV = db.prepare('INSERT OR REPLACE INTO status_views (status_id,user_id) VALUES (?,?)');
   db.exec('BEGIN');
   try {
     for (const u of snap.users || []) insUser.run(u.id, u.name, u.name_lower, u.password_hash, u.gender, u.rank, u.rank_key, u.avatar, u.is_guest, u.gold, u.ruby, u.tier, u.verified, u.hidden, u.title, u.title_color, u.pm_mode || 'all', u.created_at, u.last_seen, Number(u.banned_until || 0), u.ban_reason || '', Number(u.warnings || 0), u.about || '', Number(u.age || 0), u.country || '', u.language || 'ar', u.relation || '', u.cover || '', u.frame || '', u.bg || '', u.music || '', u.wears || '{}');
@@ -715,6 +807,11 @@ function restore(snap) {
     for (const m of snap.pm || []) insPm.run(m.id, m.from_id, m.to_id, m.text, m.media, m.ts, m.read_at, m.del_from, m.del_to);
     for (const n of snap.notifications || []) insNotif.run(n.id, n.user_id, n.kind, n.text, n.ts, n.seen);
     for (const t of snap.sessions || []) insSess.run(t.token, t.user_id, t.device, t.created_at, t.expires_at);
+    for (const w of snap.wallPosts || []) insWall.run(w.id, w.user_id, w.text, w.source || 'post', w.ts);
+    for (const w of snap.wallComments || []) insWallC.run(w.id, w.post_id, w.user_id, w.text, w.ts);
+    for (const w of snap.wallLikes || []) insWallL.run(w.post_id, w.user_id);
+    for (const st of snap.statuses || []) insStatus.run(st.id, st.user_id, st.text || '', st.image || '', st.color || '', st.ts);
+    for (const sv of snap.statusViews || []) insStatusV.run(sv.status_id, sv.user_id);
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');
