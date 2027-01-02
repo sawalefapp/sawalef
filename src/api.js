@@ -60,6 +60,37 @@ async function readJson(req) {
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return {}; }
 }
 
+
+// ---------- فلتر الكلمات وحظر العناوين (بيتحكم فيه من اللوحة) ----------
+function filterList(kind) {
+  try {
+    const v = JSON.parse(store.getSetting('filter_' + kind, '[]'));
+    return Array.isArray(v) ? v.map((x) => String(x)).filter(Boolean) : [];
+  } catch { return []; }
+}
+function ipBans() {
+  try {
+    const v = JSON.parse(store.getSetting('filter_ips', '[]'));
+    return Array.isArray(v) ? v : [];
+  } catch { return []; }
+}
+// آخر عنوان في X-Forwarded-For هو اللي ضافه الـproxy بتاعنا، وأول واحد ممكن العميل يزوّره
+function clientIp(req) {
+  const xf = String(req.headers['x-forwarded-for'] || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const ip = xf.length ? xf[xf.length - 1] : String((req.socket && req.socket.remoteAddress) || '');
+  return ip.replace(/^::ffff:/, '');
+}
+function ipIsBanned(ip) {
+  if (!ip) return false;
+  return ipBans().some((b) => b && String(b.ip) === ip);
+}
+function blockedWord(text, kind = 'word') {
+  const t = String(text || '').toLowerCase();
+  if (!t) return '';
+  const list = filterList(kind).map((w) => w.toLowerCase()).filter((w) => w.length > 1);
+  return list.find((w) => t.includes(w)) || '';
+}
+
 const NAME_RE = /^[\p{L}\p{N} _.\-]{2,18}$/u;
 
 function cleanName(v) {
@@ -69,6 +100,11 @@ function cleanName(v) {
 async function handleApi(req, res, url, ctx) {
   const p = url.pathname;
   const method = req.method;
+
+  // حظر العنوان: أي محاولة دخول/تسجيل/بوابة من عنوان محظور بترجع ممنوعة
+  if (/^\/api\/(auth|gate|ban)/.test(p) && ipIsBanned(clientIp(req))) {
+    return send(res, 403, { error: 'ip_banned' });
+  }
 
   // ---------- عام ----------
   if (p === '/api/site') return send(res, 200, SITE);
@@ -101,6 +137,7 @@ async function handleApi(req, res, url, ctx) {
     const body = await readJson(req);
     const name = cleanName(body.name);
     if (!NAME_RE.test(name)) return send(res, 400, { error: 'invalid_name' });
+    if (blockedWord(name, 'username')) return send(res, 400, { error: 'name_filtered' });
     const existing = store.userByName(name);
     if (existing && !existing.is_guest) return send(res, 409, { error: 'name_taken' });
     // الاسم مش بيتكرر: ممنوع لو فيه حد متصل بنفس الاسم، أو زائر بنفس الاسم دخل في آخر ١٢ ساعة
@@ -119,6 +156,7 @@ async function handleApi(req, res, url, ctx) {
     const name = cleanName(body.name);
     const pw = String(body.password || '');
     if (!NAME_RE.test(name)) return send(res, 400, { error: 'invalid_name' });
+    if (blockedWord(name, 'username')) return send(res, 400, { error: 'name_filtered' });
     if (pw.length < 6 || pw.length > 24) return send(res, 400, { error: 'bad_password' });
     if (store.userByName(name)) return send(res, 409, { error: 'name_taken' });
     const u = store.createUser({ name, password: pw, gender: Number(body.gender) === 2 ? 2 : 1, isGuest: false });
@@ -194,6 +232,7 @@ async function handleApi(req, res, url, ctx) {
       const patch = {};
       if (body.name !== undefined) {
         const nm = String(body.name || '').trim().slice(0, 40);
+        if (nm && blockedWord(nm, 'username')) return send(res, 400, { error: 'name_filtered' });
         if (nm) { patch.name = nm; patch.name_lower = nm.toLowerCase(); }
       }
       if (body.about !== undefined) patch.about = String(body.about || '').slice(0, 500);
@@ -503,4 +542,4 @@ async function handleApi(req, res, url, ctx) {
   return send(res, 404, { error: 'not_found' });
 }
 
-module.exports = { handleApi, currentUser, parseCookies, COOKIE, send, setCookie, crypto };
+module.exports = { handleApi, blockedWord, clientIp, ipIsBanned, filterList, ipBans, currentUser, parseCookies, COOKIE, send, setCookie, crypto };

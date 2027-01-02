@@ -148,7 +148,15 @@ const PARTS = {
     banned: store.raw().prepare('SELECT * FROM users WHERE banned_until > ? ORDER BY banned_until DESC').all(Date.now())
       .map((u) => ({ ...publicUser(u), until: u.banned_until, reason: u.ban_reason })),
   }),
-  muted: () => ({ muted: [] }),
+  muted: () => {
+    const rows = store.raw().prepare('SELECT * FROM users').all();
+    const muted = [];
+    for (const u of rows) {
+      const until = Number(store.getSetting('mute:' + u.id, '0') || 0);
+      if (until > Date.now()) muted.push({ ...publicUser(u), until });
+    }
+    return { muted };
+  },
   ips: () => ({ ips: [] }),
   logs: () => {
     const rows = store.raw().prepare("SELECT * FROM settings WHERE key LIKE 'log_%' ORDER BY rowid DESC LIMIT 200").all()
@@ -335,16 +343,12 @@ const PARTS = {
     const raw = (k) => {
       try { const v = JSON.parse(store.getSetting('filter_' + k, '[]')); return Array.isArray(v) ? v : []; } catch { return []; }
     };
-    return {
-      word: raw('word'),
-      spam: raw('spam'),
-      username: raw('username'),
-      email: raw('email'),
-      ips: raw('ips'),
-      words: raw('word'),
-      filters: [],
-      items: [],
-    };
+    const words = [];
+    for (const type of ['word', 'spam', 'username', 'email']) {
+      for (const w of raw(type)) words.push({ id: type + ':' + String(w), type, word: String(w) });
+    }
+    const ips = raw('ips').map((b) => ({ id: String(b && b.ip || b), ip: String(b && b.ip || b), name: String(b && b.name || '') }));
+    return { words, ips, word: raw('word'), spam: raw('spam'), username: raw('username'), email: raw('email'), filters: [], items: [] };
   },
   licence: () => ({
     licence: null,
@@ -411,6 +415,52 @@ async function handleAdmin(req, res, url, user, ctx) {
     const action = String(body.action || '');
     const done = (extra) => send(res, 200, { ok: true, part, action, ...extra });
 
+    // فلتر الكلمات وحظر العناوين — نفس أفعال اللوحة
+    if (part === 'filters') {
+      const TYPES = ['word', 'spam', 'username', 'email'];
+      const list = (k) => { try { const v = JSON.parse(store.getSetting('filter_' + k, '[]')); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } };
+      const save = (k, arr) => store.setSetting('filter_' + k, JSON.stringify(arr.slice(0, 500)));
+      const listRaw = (k) => { try { const v = JSON.parse(store.getSetting('filter_' + k, '[]')); return Array.isArray(v) ? v : []; } catch { return []; } };
+      if (action === 'addWord') {
+        const type = TYPES.includes(String(body.type)) ? String(body.type) : 'word';
+        const word = String(body.word || '').trim().slice(0, 60);
+        if (word.length < 2) return send(res, 400, { error: 'bad_word' });
+        const arr = list(type);
+        if (!arr.some((w) => w.toLowerCase() === word.toLowerCase())) arr.unshift(word);
+        save(type, arr);
+        return done();
+      }
+      if (action === 'removeWord') {
+        const id = String(body.id || '');
+        const [type, ...rest] = id.split(':');
+        const word = rest.join(':');
+        const t = TYPES.includes(type) ? type : 'word';
+        save(t, list(t).filter((w) => w !== word));
+        return done();
+      }
+      if (action === 'addIp') {
+        const ip = String(body.ip || '').trim().slice(0, 45).replace(/^::ffff:/, '');
+        const ok = /^\d{1,3}(\.\d{1,3}){3}$/.test(ip) || /^[0-9a-fA-F:]{6,45}$/.test(ip);
+        if (!ok) return send(res, 400, { error: 'bad_ip' });
+        const arr = listRaw('ips').filter((b) => String(b && b.ip || b) !== ip);
+        arr.unshift({ ip, name: String(body.name || ''), ts: Date.now() });
+        save('ips', arr);
+        return done();
+      }
+      if (action === 'removeIp') {
+        const ip = String(body.id || body.ip || '');
+        save('ips', listRaw('ips').filter((b) => String(b && b.ip || b) !== ip));
+        return done();
+      }
+    }
+    // كتم عضو من إدارة الأعضاء
+    if ((part === 'members' || part === 'users') && (action === 'mute' || action === 'unmute')) {
+      const id = Number(body.userId || body.id || 0);
+      if (!id) return send(res, 400, { error: 'bad_user' });
+      const hours = Math.max(0, Number(body.hours ?? 1) || 0);
+      store.setSetting('mute:' + id, String(action === 'mute' ? Date.now() + hours * 3600 * 1000 : 0));
+      return done({ muted: action === 'mute', until: action === 'mute' ? Date.now() + hours * 3600 * 1000 : 0 });
+    }
     // إعدادات: أي مفتاح يتبعت بيتحفظ في settings (الشات/الغرف/الرسائل/الشحن)
     if (part === 'settings' || part === 'shop' || part === 'chat' || part === 'messages') {
       if (action === 'save' || action === 'topup' || action === 'set') {
