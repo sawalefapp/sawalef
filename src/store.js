@@ -668,11 +668,22 @@ const store = {
   notify(userId, kind, text) {    touchDirty();
     const info = db.prepare('INSERT INTO notifications (user_id,kind,text,ts) VALUES (?,?,?,?)')
       .run(userId, kind, text, now());
-    return { id: Number(info.lastInsertRowid), kind, text, ts: now(), seen: false };
+    const ts = now();
+    return { id: Number(info.lastInsertRowid), type: kind, kind, text, date: Math.floor(ts / 1000), read: false, ts, seen: false, user: null, icon: '' };
   },
   notifications(userId) {
+    // نفس أسماء الحقول اللي الواجهة بتقراها: type / date / read / text / user / icon
     return db.prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 50').all(userId)
-      .map((n) => ({ id: n.id, kind: n.kind, text: n.text, ts: n.ts, seen: !!n.seen }));
+      .map((n) => ({
+        id: n.id,
+        type: n.kind || 'system',
+        kind: n.kind || 'system',
+        text: n.text,
+        date: Math.floor(Number(n.ts || 0) / 1000),
+        read: !!n.seen,
+        user: null,
+        icon: '',
+      }));
   },
 
   // ---------- الحائط ----------

@@ -192,6 +192,7 @@
     document.querySelectorAll('[class*="look_"], [class*="frame_"]').forEach((el) => {
       // البروفايل ليه مساره الخاص تحت — عشان مايتضافش غلافين على نفس الصورة
       if (el.closest && (el.closest('.zd7q') || el.closest('section[aria-label]'))) return;
+      if (el.classList && el.classList.contains('zd7q')) return;
       const cls = String(el.className || '');
       const m = /(?:^|\s)((?:look|frame)_[a-z0-9_]+)/i.exec(cls);
       if (!m) return;
@@ -217,13 +218,7 @@
         if (!btn.querySelector('img')) return;
         setFrame(btn, myFrame);
       });
-      // البروفايل: صاحب البروفايل نفسه (اسم السكشن aria-label) وإلا أنا
-      document.querySelectorAll('.zd7q').forEach((el) => {
-        const sec = el.closest('section[aria-label]');
-        const owner = sec ? (sec.getAttribute('aria-label') || '').trim() : '';
-        const code = (owner && frameOf(owner)) || (owner && myName && owner === myName ? myFrame : '') || myFrame;
-        if (code) setFrame(el, code);
-      });
+      // البروفايل: تصميمه الأصلي فيه كارت 112px وصورة 90px بإطارها — مابنضيفش عليه أي غلاف
     }
   }
 
