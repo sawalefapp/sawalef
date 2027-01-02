@@ -1,19 +1,22 @@
 /* إدارة الحالات للمالك/الإدارة: حذف حالة أي عضو + تحديث عدّاد المشاهدات لحظياً */
 (function () {
   if (/^\/admin/.test(location.pathname || '')) return;
-  var me = null, sock = null, groups = [];
+  var me = null, sock = null, groups = [], tries = 0;
   function boot() {
     fetch('/api/me', { credentials: 'include', cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         me = j && j.user;
-        if (!me || Number(me.rank || 0) < 70) return;
+        if (!me || Number(me.rank || 0) < 70) { if (tries++ < 100) setTimeout(boot, 3000); return; }
+        if (sock) return;
+        if (window.io) { init(); return; }
         var s = document.createElement('script');
         s.src = '/socket.io/socket.io.js';
         s.onload = init;
+        s.onerror = function () { setTimeout(boot, 3000); };
         document.head.appendChild(s);
       })
-      .catch(function () {});
+      .catch(function () { if (tries++ < 100) setTimeout(boot, 3000); });
   }
   function init() {
     try { sock = window.io({ withCredentials: true }); } catch (e) { return; }
