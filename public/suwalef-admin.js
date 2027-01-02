@@ -1,4 +1,31 @@
 /* طبقة صغيرة للوحة التحكم: أسماء الامتيازات بالعربي بدل أكوادها */
+/* روابط قديمة/قصيرة للوحة → معرّفات الصفحات الحقيقية (#صفحة/تبويب) */
+(function () {
+  if (!/^\/admin/.test(location.pathname || '')) return;
+  var A = {
+    users: 'members', 'members/all': 'members',
+    skins: 'look/skins', looks: 'look/skins',
+    monitor: 'live', server: 'logs',
+    ips: 'ban/ips', muted: 'ban/muted', banned: 'ban/banned', ban: 'ban/banned',
+    filters: 'words/word', words: 'words/word',
+    settings: 'points', 'settings/general': 'points', 'settings/points': 'points',
+    'settings/words': 'words/word', 'settings/filters': 'words/word',
+    'settings/seo': 'seo', 'settings/texts': 'texts', 'settings/entry': 'entry',
+    'settings/maint': 'maint', 'settings/ads': 'ads', 'settings/inbox': 'inbox',
+    'settings/fortban': 'fortset'
+  };
+  function fix() {
+    var h = (location.hash || '').slice(1);
+    if (!h) return;
+    var k = h.toLowerCase();
+    var to = A[k];
+    if (!to && /^settings\//.test(k)) to = A['settings/' + k.split('/')[1]] || 'points';
+    if (to && to !== h) location.hash = to;
+  }
+  fix();
+  window.addEventListener('hashchange', function () { setTimeout(fix, 0); });
+})();
+
 (function () {
   if (!/^\/admin/.test(location.pathname || '')) return;
   var names = new Map();
