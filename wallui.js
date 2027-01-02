@@ -1,0 +1,21 @@
+const puppeteer=require('puppeteer-core');
+const B=process.env.BASE||'https://sawalef-v2.onrender.com';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{
+ const br=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-dev-shm-usage']});
+ const p=await br.newPage(); await p.setViewport({width:1440,height:900});
+ const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+ await p.goto(B+'/',{waitUntil:'networkidle2',timeout:90000});
+ await p.evaluate(async()=>{localStorage.setItem('codely-ver','adv');await fetch('/api/auth/guest',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:'حائط'+String(Date.now()%9999),gender:1})});});
+ await p.reload({waitUntil:'networkidle2',timeout:90000}); await sleep(2600);
+ await p.evaluate(()=>{const c=document.querySelector('.rcard');c&&c.click();}); await sleep(2200);
+ await p.evaluate(()=>{const e=[...document.querySelectorAll('header button,header a')].find(x=>(x.getAttribute('title')||'')==='الحائط');e&&e.click();});
+ await sleep(2500);
+ const first=await p.evaluate(()=>({posts:document.querySelectorAll('article.zkrq').length, txt:(document.querySelector('article.zkrq')?.innerText||'').replace(/\s+/g,' ').slice(0,90)}));
+ const reacted=await p.evaluate(()=>{const b=[...document.querySelectorAll('article.zkrq button')].find(x=>/إعجاب/.test(x.textContent||''));if(!b)return 'no-btn';b.click();return 'clicked';});
+ await sleep(1600);
+ const after=await p.evaluate(()=>({label:(document.querySelector('article.zkrq .zk0q')?.innerText||'').replace(/\s+/g,' ').slice(0,30), err:document.body.innerText.length}));
+ await p.screenshot({path:'/downloads/v2/WALL-ui.png'});
+ console.log(JSON.stringify({errs,first,reacted,after}));
+ await br.close(); process.exit(0);
+})().catch(e=>{console.error('FAIL',e.message);process.exit(1);});

@@ -194,14 +194,29 @@ function attach(io, ctx) {
     // ---------- الحائط (متخزن في قاعدة البيانات) ----------
     const wallOut = (p, u) => {
       const owner = publicUser(store.userById(p.user_id)) || { id: p.user_id, name: '—' };
+      const reactions = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      let my = 0;
+      for (const l of (p.likes || [])) {
+        const uid = typeof l === 'object' ? l.user_id : l;
+        const t = (typeof l === 'object' && Number(l.type)) || 1;
+        reactions[t] = (reactions[t] || 0) + 1;
+        if (u && uid === u.id) my = t;
+      }
       return {
         id: p.id,
+        source: p.source === 'news' ? 'news' : 'post',
         text: p.text,
+        image: p.image || null,
         date: Math.floor(p.ts / 1000),
         user: owner,
-        comments: (p.comments || []).map((c) => ({ id: c.id, user: publicUser(store.userById(c.user_id)) || { id: c.user_id, name: '—' }, text: c.text, date: Math.floor(c.ts / 1000) })),
+        comments: (p.comments || []).map((c) => ({ id: c.id, user: publicUser(store.userById(c.user_id)) || { id: c.user_id, name: '—' }, text: c.text, date: Math.floor(c.ts / 1000), canDelete: u ? (c.user_id === u.id || u.rank >= 70) : false })),
+        commentCount: (p.comments || []).length,
+        reactions,
+        my,
+        canReact: true,
+        canComment: true,
+        canDelete: u ? (p.user_id === u.id || u.rank >= 70) : false,
         likes: (p.likes || []).length,
-        liked: u ? (p.likes || []).includes(u.id) : false,
       };
     };
     socket.on('wall:list', ({ source, friends, before } = {}, cb) => {
@@ -247,13 +262,14 @@ function attach(io, ctx) {
       io.emit('wall:uncommented', { id: Number(id), commentId: Number(commentId) });
       return reply(cb, { ok: true });
     });
-    socket.on('wall:react', ({ id, on } = {}, cb) => {
+    socket.on('wall:react', ({ id, type, on } = {}, cb) => {
       const u = me();
       const p = store.wallGet(id);
       if (!p) return fail(cb, 'not_found');
-      const out = store.wallLike(p.id, u.id, on);
-      io.emit('wall:reacted', { id: p.id, userId: u.id, on: out.on, likes: out.likes });
-      return reply(cb, { id: p.id, on: out.on, likes: out.likes });
+      const out = store.wallLike(p.id, u.id, type, on);
+      const post = wallOut(store.wallGet(p.id), u);
+      io.emit('wall:reacted', { id: p.id, userId: u.id, reactions: out.reactions, my: out.my, post });
+      return reply(cb, { id: p.id, reactions: out.reactions, my: out.my, post });
     });
     socket.on('wall:comments', ({ id } = {}, cb) => {
       const p = store.wallGet(id);
