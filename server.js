@@ -51,8 +51,15 @@ const ctx = {
     for (const r of store.rooms()) out[r.id] = (ctx.presence && ctx.presence.roomUsers(r.id).length) || 0;
     return out;
   },
-  countsFor() {
-    return { notifs: 0, pm: 0, wall: 0, status: 0 };
+  countsFor(userId) {
+    const uid = Number(userId) || 0;
+    return {
+      private: uid ? store.pmUnread(uid) : 0,
+      notifs: uid ? store.notifUnread(uid) : 0,
+      pm: uid ? store.pmUnread(uid) : 0,
+      wall: 0,
+      status: 0,
+    };
   },
   onlineSample() {
     const rooms = this.roomsWithOnline();

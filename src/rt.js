@@ -41,6 +41,11 @@ function attach(io, ctx) {
     io.emit('counts', ctx.countsFor());
   }
   ctx.presence = { roomUsers, broadcastRoomUsers };
+  // عدّاد الخاص/الإشعارات بيتحسب لكل عضو لوحده (الواجهة بتقرا badges.private و badges.notifs)
+  ctx.sendCounts = (uid) => {
+    const payload = ctx.countsFor(uid);
+    for (const sk of (byUser.get(Number(uid)) || [])) sk.emit('counts', payload);
+  };
   ctx.socketsFor = (uid) => [...(byUser.get(uid) || [])];
 
   io.on('connection', (socket) => {
@@ -65,6 +70,7 @@ function attach(io, ctx) {
 
     // قائمة التجاهل بتتبعت مع الاتصال عشان الواجهة تعرف تتجاهل رسايلهم
     socket.emit('ignore:list', store.ignoreList(user.id));
+    if (ctx.sendCounts) setTimeout(() => ctx.sendCounts(user.id), 300);
 
     // ---------- الغرف ----------
     socket.on('room:join', ({ roomId, resume } = {}, cb) => {
@@ -188,14 +194,17 @@ function attach(io, ctx) {
       for (const sk of byUser.get(u.id) || []) sk.emit('pm:new', { message: msg, peer: publicUser(peer) });
       const notif = store.notify(peer.id, 'pm', `${u.name}: ${body.slice(0, 60)}`);
       emitToUser(peer.id, 'notif:new', { ...notif, user: publicUser(u) });
+      if (ctx.sendCounts) ctx.sendCounts(peer.id);
       reply(cb, msg);
     });
+    socket.on('counts', (_p, cb) => { if (ctx.sendCounts) ctx.sendCounts(me().id); return reply(cb, ctx.countsFor(me().id)); });
     socket.on('pm:read', ({ peerId } = {}, cb) => {
       const u = me();
       const peer = store.userById(Number(peerId));
       if (!peer) return fail(cb, 'user_not_found');
       store.pmMarkRead(u.id, peer.id);
       emitToUser(peer.id, 'pm:read', { peerId: u.id });
+      if (ctx.sendCounts) ctx.sendCounts(u.id);
       reply(cb, { ok: true });
     });
     socket.on('pm:readall', (_p, cb) => { store.pmMarkAllRead(me().id); reply(cb, { ok: true }); });

@@ -686,6 +686,10 @@ const store = {
       }));
   },
 
+  notifUnread(userId) {
+    return db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND seen = 0').get(userId).n;
+  },
+
   // ---------- الحائط ----------
   wallList({ source = 'post', friendIds = null, before = 0, limit = 30 } = {}) {
     let sql = 'SELECT * FROM wall_posts';
